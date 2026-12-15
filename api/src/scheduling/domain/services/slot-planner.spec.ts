@@ -6,6 +6,7 @@ const OPENING_HOURS: OpeningHours = {
   closesAtHour: 12,
   slotDurationInMinutes: 45,
   closedWeekdays: [0],
+  closedDates: [],
 };
 
 describe('SlotPlanner', () => {
@@ -49,6 +50,19 @@ describe('SlotPlanner', () => {
 
     expect(plannedWeekdays.has(0)).toBe(false);
     expect(planned).toHaveLength(6 * 4);
+  });
+
+  it('saute les fermetures exceptionnelles', () => {
+    // 25 décembre 2026 : un vendredi, donc un jour ouvré de la semaine du 21.
+    const planned = new SlotPlanner({
+      ...OPENING_HOURS,
+      closedDates: ['12-25'],
+    }).plan(new Date(2026, 11, 21), 7);
+    const plannedDates = new Set(planned.map((slot) => slot.period.startsAt.getDate()));
+
+    expect(plannedDates.has(25)).toBe(false);
+    expect(plannedDates.has(24)).toBe(true);
+    expect(planned).toHaveLength(5 * 4);
   });
 
   it('ouvre tous les créneaux comme disponibles', () => {

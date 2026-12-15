@@ -1,11 +1,11 @@
-import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
 import { Clock } from '../src/shared/application/clock.js';
 import { FixedClock } from '../src/shared/infrastructure/fixed-clock.js';
-import { ApiExceptionFilter } from '../src/shared/presentation/api-exception.filter.js';
 import { BookingQueries } from '../src/scheduling/application/ports/booking-queries.js';
 import { Slot } from '../src/scheduling/domain/entities/slot.js';
 import { SlotRepository } from '../src/scheduling/domain/repositories/slot.repository.js';
@@ -25,15 +25,11 @@ function slotAt(startsAt: string): Slot {
 describe('Parcours de réservation', () => {
   const slots = new InMemorySlotRepository();
 
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let morning: Slot;
   let afternoon: Slot;
 
   beforeAll(async () => {
-    // L'environnement est validé au démarrage ; la connexion réelle est
-    // remplacée juste après, aucun PostgreSQL n'est nécessaire.
-    process.env['DATABASE_URL'] ??= 'postgresql://salon:salon@localhost:5432/salon';
-
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaConnection)
       .useValue({ client: null })
@@ -45,11 +41,8 @@ describe('Parcours de réservation', () => {
       .useValue(new FixedClock(NOW))
       .compile();
 
-    app = moduleRef.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
-    app.useGlobalFilters(new ApiExceptionFilter());
+    app = moduleRef.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
   });
 
@@ -85,6 +78,43 @@ describe('Parcours de réservation', () => {
       ]);
     });
 
+    it('ne renvoie que les créneaux libres quand on le demande', async () => {
+      await request(app.getHttpServer())
+        .post('/bookings')
+        .send({
+          slotId: morning.id.value,
+          customerName: 'Awa Diallo',
+          customerEmail: 'awa@example.com',
+        })
+        .expect(201);
+
+      const filtered = await request(app.getHttpServer())
+        .get('/slots')
+        .query({ onlyAvailable: 'true' })
+        .expect(200);
+      const complete = await request(app.getHttpServer())
+        .get('/slots')
+        .query({ onlyAvailable: 'false' })
+        .expect(200);
+
+      expect(filtered.body.map((slot: { id: string }) => slot.id)).toEqual([
+        afternoon.id.value,
+      ]);
+      expect(complete.body).toHaveLength(2);
+    });
+
+    it.each(['oui', '1'])(
+      'rejette une disponibilité exprimée par « %s »',
+      async (onlyAvailable) => {
+        const response = await request(app.getHttpServer())
+          .get('/slots')
+          .query({ onlyAvailable })
+          .expect(400);
+
+        expect(response.body.code).toBe('VALIDATION_FAILED');
+      },
+    );
+
     it('rejette une borne temporelle mal formée', async () => {
       const response = await request(app.getHttpServer())
         .get('/slots')
@@ -112,6 +142,7 @@ describe('Parcours de réservation', () => {
         placedAt: NOW.toISOString(),
         slot: { id: morning.id.value },
       });
+      expect(response.headers['cache-control']).toBe('no-store');
     });
 
     it('refuse un créneau déjà pris', async () => {
@@ -193,6 +224,15 @@ describe('Parcours de réservation', () => {
 
       expect(response.body).toHaveLength(1);
       expect(response.body[0].slot.id).toBe(afternoon.id.value);
+    });
+
+    it('interdit la mise en cache des données personnelles', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/bookings')
+        .query({ email: 'awa@example.com' })
+        .expect(200);
+
+      expect(response.headers['cache-control']).toBe('no-store');
     });
 
     it('exige une adresse e-mail', async () => {

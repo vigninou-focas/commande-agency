@@ -11,6 +11,12 @@ export interface OpeningHours {
   slotDurationInMinutes: number;
   /** Jours de fermeture, au format Date#getDay (0 = dimanche). */
   closedWeekdays: number[];
+  /**
+   * Fermetures exceptionnelles au format « MM-JJ », donc reconduites chaque
+   * année. Les fêtes mobiles n'y entrent pas : elles demanderaient un calendrier
+   * complet là où le salon n'a qu'une poignée de dates fixes.
+   */
+  closedDates: string[];
 }
 
 /**
@@ -30,7 +36,7 @@ export class SlotPlanner {
         firstDay.getDate() + offset,
       );
 
-      if (this.openingHours.closedWeekdays.includes(day.getDay())) {
+      if (this.isClosedOn(day)) {
         continue;
       }
 
@@ -38,6 +44,14 @@ export class SlotPlanner {
     }
 
     return planned;
+  }
+
+  private isClosedOn(day: Date): boolean {
+    if (this.openingHours.closedWeekdays.includes(day.getDay())) {
+      return true;
+    }
+
+    return this.openingHours.closedDates.includes(monthAndDay(day));
   }
 
   private planDay(day: Date): Slot[] {
@@ -61,4 +75,10 @@ export class SlotPlanner {
   private at(day: Date, hour: number): Date {
     return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, 0, 0, 0);
   }
+}
+
+function monthAndDay(day: Date): string {
+  const month = String(day.getMonth() + 1).padStart(2, '0');
+
+  return `${month}-${String(day.getDate()).padStart(2, '0')}`;
 }

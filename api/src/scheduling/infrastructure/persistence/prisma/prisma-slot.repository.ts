@@ -79,14 +79,32 @@ function isSlotAlreadyTaken(error: unknown): boolean {
     return false;
   }
 
-  return describeConstraint(error.meta?.['target']).includes('slot_id');
+  return describeConstraint(error.meta).includes('slot_id');
 }
 
-/** Selon le driver, Prisma remonte soit les colonnes, soit le nom de la contrainte. */
-function describeConstraint(target: unknown): string {
+/**
+ * Selon le driver, Prisma remonte soit les colonnes fautives, soit le nom de la
+ * contrainte dans `target`. L'adaptateur `pg`, lui, ne renseigne pas `target` :
+ * l'index violé n'apparaît qu'au fond de l'erreur remontée par le pilote.
+ */
+function describeConstraint(meta: Record<string, unknown> | undefined): string {
+  const target = meta?.['target'];
   if (Array.isArray(target)) {
     return target.join(',');
   }
+  if (typeof target === 'string') {
+    return target;
+  }
 
-  return typeof target === 'string' ? target : '';
+  const driverError = asRecord(meta?.['driverAdapterError']);
+  const constraint = asRecord(asRecord(driverError?.['cause'])?.['constraint']);
+  const index = constraint?.['index'];
+
+  return typeof index === 'string' ? index : '';
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : undefined;
 }

@@ -3,7 +3,10 @@ dist/
 coverage/
 *.tsbuildinfo
 
-.env
 
 # Client généré par `prisma generate`
 src/scheduling/infrastructure/persistence/prisma/generated/
+
+# Fichiers d'environnement : seul le gabarit est versionné.
+.env*
+!.env.example

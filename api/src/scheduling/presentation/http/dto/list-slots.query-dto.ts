@@ -11,7 +11,9 @@ export class ListSlotsQueryDto {
   to?: string;
 
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
+  // Seuls les deux littéraux attendus sont convertis : convertir le reste
+  // priverait @IsBoolean de toute valeur à rejeter.
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   onlyAvailable?: boolean;
 }
