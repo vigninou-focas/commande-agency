@@ -26,7 +26,7 @@ function slotAt(id: string, startsAt: Date, available = true): Slot {
   });
 }
 
-function useCasesFor(slots: SlotRepository): UseCases {
+function buildUseCases(slots: SlotRepository): UseCases {
   const bookings = new InMemoryBookingRepository();
 
   return {
@@ -38,7 +38,7 @@ function useCasesFor(slots: SlotRepository): UseCases {
 
 function renderScreen(slots: SlotRepository) {
   return render(
-    <Container useCases={useCasesFor(slots)}>
+    <Container useCases={buildUseCases(slots)}>
       <SlotsScreen />
     </Container>,
   );
@@ -60,8 +60,8 @@ describe('SlotsScreen', () => {
     );
 
     expect(await screen.findByText('Créneaux à venir')).toBeTruthy();
-    expect(screen.getByText('Disponible')).toBeTruthy();
-    expect(screen.getByText('Indisponible')).toBeTruthy();
+    expect(screen.getByText('Libre')).toBeTruthy();
+    expect(screen.getByText('Pris')).toBeTruthy();
     expect(screen.getAllByText('45 min')).toHaveLength(2);
   });
 

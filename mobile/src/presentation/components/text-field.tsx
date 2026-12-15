@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, radii, spacing, typography } from '../theme';
 
@@ -21,15 +22,19 @@ interface TextFieldProps extends InheritedProps {
 }
 
 export function TextField({ label, value, onChangeText, ...inputProps }: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         {...inputProps}
         accessibilityLabel={label}
+        onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
-        placeholderTextColor={colors.textMuted}
-        style={styles.input}
+        onFocus={() => setFocused(true)}
+        placeholderTextColor={colors.disabled}
+        style={[styles.input, focused && styles.inputFocused]}
         value={value}
       />
     </View>
@@ -38,12 +43,14 @@ export function TextField({ label, value, onChangeText, ...inputProps }: TextFie
 
 const styles = StyleSheet.create({
   field: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   label: {
     color: colors.textMuted,
-    fontSize: typography.label.fontSize,
-    fontWeight: typography.label.fontWeight,
+    fontSize: typography.overline.fontSize,
+    fontWeight: typography.overline.fontWeight,
+    letterSpacing: typography.overline.letterSpacing,
+    textTransform: 'uppercase',
   },
   input: {
     backgroundColor: colors.surface,
@@ -52,7 +59,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     color: colors.text,
     fontSize: typography.body.fontSize,
-    minHeight: 48,
+    minHeight: 54,
     paddingHorizontal: spacing.md,
+  },
+  inputFocused: {
+    borderColor: colors.accent,
   },
 });

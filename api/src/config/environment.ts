@@ -3,6 +3,9 @@ const REQUIRED_VARIABLES = ['DATABASE_URL'] as const;
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;
 
+/** Sans proxy devant l'API, l'adresse de transport est déjà celle du client. */
+const DEFAULT_TRUSTED_PROXY_HOPS = 0;
+
 /**
  * Validée au démarrage : mieux vaut un échec immédiat qu'une API qui répond
  * en 500 sur chaque requête parce qu'une variable manque.
@@ -25,7 +28,13 @@ export function validateEnvironment(
     throw new Error(`PORT invalide : ${JSON.stringify(rawPort)}`);
   }
 
-  return { ...raw, PORT: port };
+  const rawHops = raw['TRUSTED_PROXY_HOPS'] ?? DEFAULT_TRUSTED_PROXY_HOPS;
+  const trustedProxyHops = Number(rawHops);
+  if (!Number.isInteger(trustedProxyHops) || trustedProxyHops < 0) {
+    throw new Error(`TRUSTED_PROXY_HOPS invalide : ${JSON.stringify(rawHops)}`);
+  }
+
+  return { ...raw, PORT: port, TRUSTED_PROXY_HOPS: trustedProxyHops };
 }
 
 /**

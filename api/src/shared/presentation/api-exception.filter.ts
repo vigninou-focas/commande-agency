@@ -10,6 +10,13 @@ import type { Response } from 'express';
 import { statusForDomainError } from '../../scheduling/presentation/http/domain-error.mapper.js';
 import { DomainError } from '../domain/domain-error.js';
 
+/**
+ * Le texte porté par ThrottlerException est en anglais et nomme sa classe :
+ * aucun client ne traduit ce code, l'utilisateur lirait donc ce message tel quel.
+ */
+const TOO_MANY_REQUESTS_MESSAGE =
+  'Trop de demandes en peu de temps. Patientez une minute puis réessayez.';
+
 export interface ApiErrorBody {
   statusCode: number;
   code: string;
@@ -56,6 +63,15 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
   private fromHttpException(exception: HttpException): ApiErrorBody {
     const statusCode = exception.getStatus();
+
+    if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+      return {
+        statusCode,
+        code: codeForStatus(statusCode),
+        message: TOO_MANY_REQUESTS_MESSAGE,
+      };
+    }
+
     const payload = exception.getResponse();
     const message =
       typeof payload === 'object' && payload !== null && 'message' in payload

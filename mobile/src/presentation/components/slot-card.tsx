@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Slot } from '../../domain/entities/slot';
 import { formatTime, formatTimeRange } from '../formatting';
-import { colors, radii, spacing, typography } from '../theme';
+import { usePressScale } from '../hooks/use-press-scale';
+import { colors, radii, shadows, spacing, typography } from '../theme';
 
 interface SlotCardProps {
   slot: Slot;
@@ -11,35 +12,42 @@ interface SlotCardProps {
 
 export function SlotCard({ slot, now, onSelect }: SlotCardProps) {
   const bookable = slot.isBookable(now);
-  const statusLabel = bookable ? 'Disponible' : 'Indisponible';
+  // Le badge reste court pour tenir dans la carte ; le lecteur d'écran, lui,
+  // entend le mot complet.
+  const statusLabel = bookable ? 'Libre' : 'Pris';
+  const spokenStatus = bookable ? 'disponible' : 'indisponible';
   const period = formatTimeRange(slot.period.startsAt, slot.period.endsAt);
+  const { scale, pressIn, pressOut } = usePressScale();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Créneau de ${formatTime(slot.period.startsAt)} à ${formatTime(
-        slot.period.endsAt,
-      )}, ${statusLabel.toLowerCase()}`}
-      accessibilityHint={bookable ? 'Ouvre le formulaire de réservation' : undefined}
-      accessibilityState={{ disabled: !bookable }}
-      disabled={!bookable}
-      onPress={() => onSelect(slot)}
-      style={({ pressed }) => [
-        styles.card,
-        !bookable && styles.unavailable,
-        pressed && bookable && styles.pressed,
-      ]}
-    >
-      <View style={styles.details}>
-        <Text style={styles.period}>{period}</Text>
-        <Text style={styles.duration}>{slot.period.durationInMinutes} min</Text>
-      </View>
-      <View style={[styles.badge, bookable ? styles.badgeAvailable : styles.badgeTaken]}>
-        <Text style={[styles.badgeLabel, bookable ? styles.labelAvailable : styles.labelTaken]}>
-          {statusLabel}
-        </Text>
-      </View>
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Créneau de ${formatTime(slot.period.startsAt)} à ${formatTime(
+          slot.period.endsAt,
+        )}, ${spokenStatus}`}
+        accessibilityHint={bookable ? 'Ouvre le formulaire de réservation' : undefined}
+        accessibilityState={{ disabled: !bookable }}
+        disabled={!bookable}
+        onPress={() => onSelect(slot)}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+        style={[styles.card, bookable ? styles.open : styles.closed]}
+      >
+        <View style={[styles.rule, !bookable && styles.ruleClosed]} />
+
+        <View style={styles.details}>
+          <Text style={[styles.period, !bookable && styles.periodClosed]}>{period}</Text>
+          <Text style={styles.duration}>{slot.period.durationInMinutes} min</Text>
+        </View>
+
+        <View style={[styles.badge, bookable ? styles.badgeOpen : styles.badgeClosed]}>
+          <Text style={[styles.badgeLabel, bookable ? styles.labelOpen : styles.labelClosed]}>
+            {statusLabel}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -47,52 +55,67 @@ const styles = StyleSheet.create({
   card: {
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderColor: colors.border,
     borderRadius: radii.md,
-    borderWidth: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    minHeight: 64,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    gap: spacing.md,
+    minHeight: 76,
+    overflow: 'hidden',
+    paddingRight: spacing.md,
   },
-  unavailable: {
-    backgroundColor: colors.background,
+  open: {
+    ...shadows.card,
   },
-  pressed: {
-    borderColor: colors.accent,
+  closed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  // Filet vertical en bord de carte : il signale l'état sans ajouter de texte.
+  rule: {
+    alignSelf: 'stretch',
+    backgroundColor: colors.accent,
+    width: 3,
+  },
+  ruleClosed: {
+    backgroundColor: colors.borderStrong,
   },
   details: {
-    gap: spacing.xs,
+    flex: 1,
+    gap: 2,
+    paddingVertical: spacing.md,
   },
   period: {
     color: colors.text,
-    fontSize: typography.body.fontSize,
+    fontSize: 18,
     fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  periodClosed: {
+    color: colors.textMuted,
   },
   duration: {
     color: colors.textMuted,
     fontSize: typography.caption.fontSize,
   },
   badge: {
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
   },
-  badgeAvailable: {
+  badgeOpen: {
     backgroundColor: colors.accentSoft,
   },
-  badgeTaken: {
+  badgeClosed: {
     backgroundColor: colors.border,
   },
   badgeLabel: {
-    fontSize: typography.caption.fontSize,
-    fontWeight: '600',
+    fontSize: typography.overline.fontSize,
+    fontWeight: typography.overline.fontWeight,
+    letterSpacing: typography.overline.letterSpacing,
+    textTransform: 'uppercase',
   },
-  labelAvailable: {
-    color: colors.accent,
+  labelOpen: {
+    color: colors.accentStrong,
   },
-  labelTaken: {
+  labelClosed: {
     color: colors.textMuted,
   },
 });

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSlot } from '../../test/fixtures';
@@ -30,6 +30,40 @@ describe('Écran de réservation', () => {
 
     expect(await screen.findByRole('heading', { name: /16 décembre/ })).toBeVisible();
     expect(screen.getByRole('heading', { name: /17 décembre/ })).toBeVisible();
+  });
+
+  it("n'affiche que les créneaux libres lorsque le filtre est actif", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp({ slots: slotsOfTheDay(), now: NOW });
+
+    expect(
+      await screen.findByRole('button', { name: /16 décembre, 14:00 – 14:45 indisponible/ }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Libres uniquement' }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /16 décembre, 14:00 – 14:45 indisponible/ }),
+      ).toBeNull();
+    });
+    expect(
+      screen.getByRole('button', { name: /16 décembre, 09:00 – 09:45/ }),
+    ).toBeVisible();
+  });
+
+  it("restreint l'agenda à l'horizon choisi", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // Hors de la fenêtre de sept jours, dans celle de quatorze.
+    const distant = buildSlot('slot-4', new Date(2026, 11, 28, 9, 0).toISOString());
+    renderApp({ slots: [...slotsOfTheDay(), distant], now: NOW });
+
+    expect(await screen.findByRole('heading', { name: /16 décembre/ })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /28 décembre/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '14 jours' }));
+
+    expect(await screen.findByRole('heading', { name: /28 décembre/ })).toBeVisible();
   });
 
   it('désactive les créneaux déjà pris', async () => {

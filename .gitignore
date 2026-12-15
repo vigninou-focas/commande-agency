@@ -3,8 +3,10 @@ dist/
 build/
 coverage/
 
-.env
-.env.local
 
 .DS_Store
 *.log
+
+# Fichiers d'environnement : seul le gabarit est versionné.
+.env*
+!.env.example

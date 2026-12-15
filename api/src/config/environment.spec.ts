@@ -22,6 +22,22 @@ describe('validateEnvironment', () => {
   it.each(['0', '70000', 'abc', '3000.5'])('refuse le port %s', (port) => {
     expect(() => validateEnvironment({ ...valid, PORT: port })).toThrow(/PORT/);
   });
+
+  it('ne fait confiance à aucun proxy par défaut', () => {
+    expect(validateEnvironment(valid)['TRUSTED_PROXY_HOPS']).toBe(0);
+  });
+
+  it('convertit le nombre de relais en nombre', () => {
+    expect(
+      validateEnvironment({ ...valid, TRUSTED_PROXY_HOPS: '2' })['TRUSTED_PROXY_HOPS'],
+    ).toBe(2);
+  });
+
+  it.each(['-1', 'true', '1.5'])('refuse %s relais de confiance', (hops) => {
+    expect(() => validateEnvironment({ ...valid, TRUSTED_PROXY_HOPS: hops })).toThrow(
+      /TRUSTED_PROXY_HOPS/,
+    );
+  });
 });
 
 describe('parseCorsOrigins', () => {
