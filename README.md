@@ -28,8 +28,9 @@ make verify    # analyse statique, types, 198 tests, compilation
 | [localhost:3000](http://localhost:3000)                       | API                                |
 | [localhost:3000/docs](http://localhost:3000/docs)             | Documentation OpenAPI, interrogeable depuis le navigateur |
 
-`make` seul liste toutes les cibles. Le détail des démarrages, avec et sans
-Docker, est plus bas.
+`make verify` installe au besoin ce qui manque : sur un dépôt fraîchement
+cloné, il n'y a rien à préparer. `make` seul liste toutes les cibles. Le détail
+des démarrages, avec et sans Docker, est plus bas.
 
 ## Ce que demande l'énoncé, et où le vérifier
 
