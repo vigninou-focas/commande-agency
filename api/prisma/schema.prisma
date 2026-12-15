@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/infrastructure/persistence/prisma/generated"
@@ -10,4 +5,29 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model Slot {
+  id       String   @id @db.Uuid
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+
+  booking Booking?
+
+  // Deux créneaux ne peuvent pas démarrer au même instant : rend le semis rejouable.
+  @@unique([startsAt])
+  @@map("slots")
+}
+
+model Booking {
+  id            String   @id @db.Uuid
+  slotId        String   @unique @map("slot_id") @db.Uuid
+  customerName  String   @map("customer_name") @db.VarChar(80)
+  customerEmail String   @map("customer_email") @db.VarChar(254)
+  placedAt      DateTime @map("placed_at") @db.Timestamptz(3)
+
+  slot Slot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@index([customerEmail])
+  @@map("bookings")
 }
