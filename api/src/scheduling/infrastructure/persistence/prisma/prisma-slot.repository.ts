@@ -79,9 +79,14 @@ function isSlotAlreadyTaken(error: unknown): boolean {
     return false;
   }
 
-  // Selon le driver, Prisma remonte soit les colonnes, soit le nom de la contrainte.
-  const target = error.meta?.['target'];
-  const fingerprint = Array.isArray(target) ? target.join(',') : String(target ?? '');
+  return describeConstraint(error.meta?.['target']).includes('slot_id');
+}
 
-  return fingerprint.includes('slot_id');
+/** Selon le driver, Prisma remonte soit les colonnes, soit le nom de la contrainte. */
+function describeConstraint(target: unknown): string {
+  if (Array.isArray(target)) {
+    return target.join(',');
+  }
+
+  return typeof target === 'string' ? target : '';
 }

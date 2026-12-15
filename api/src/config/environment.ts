@@ -22,7 +22,7 @@ export function validateEnvironment(
   const rawPort = raw['PORT'] ?? DEFAULT_PORT;
   const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
-    throw new Error(`PORT invalide : ${String(rawPort)}`);
+    throw new Error(`PORT invalide : ${JSON.stringify(rawPort)}`);
   }
 
   return { ...raw, PORT: port };
