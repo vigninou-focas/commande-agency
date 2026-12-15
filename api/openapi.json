@@ -1,0 +1,435 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "description": "Sonde utilisée par le healthcheck du conteneur. Elle ne touche pas la base : elle atteste que le processus sert des requêtes, pas que la persistance est saine.",
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vérifier que l’API répond",
+        "tags": [
+          "Exploitation"
+        ]
+      }
+    },
+    "/slots": {
+      "get": {
+        "description": "Renvoie l’agenda trié par ordre chronologique. Chaque créneau porte sa disponibilité, de sorte qu’une seule requête suffit à construire l’écran de réservation.",
+        "operationId": "SlotsController_list",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Borne basse, incluse. Par défaut, l’instant présent.",
+            "schema": {
+              "format": "date-time",
+              "example": "2026-01-12T00:00:00.000Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Borne haute, exclue. Par défaut, la fin de l’agenda publié.",
+            "schema": {
+              "format": "date-time",
+              "example": "2026-01-19T00:00:00.000Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "onlyAvailable",
+            "required": false,
+            "in": "query",
+            "description": "À vrai, masque les créneaux déjà réservés.",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlotResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Un paramètre de requête est mal formé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lister les créneaux",
+        "tags": [
+          "Créneaux"
+        ]
+      }
+    },
+    "/bookings": {
+      "post": {
+        "description": "La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.",
+        "operationId": "BookingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Champ manquant ou corps mal formé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aucun créneau ne porte cet identifiant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Le créneau est déjà réservé (`SLOT_ALREADY_BOOKED`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Une règle du domaine refuse la demande : adresse invalide, nom hors bornes, créneau passé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quota d’écriture dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Réserver un créneau",
+        "tags": [
+          "Réservations"
+        ]
+      },
+      "get": {
+        "description": "Les réservations sont triées de la plus proche à la plus lointaine.",
+        "operationId": "BookingsController_list",
+        "parameters": [
+          {
+            "name": "email",
+            "required": true,
+            "in": "query",
+            "description": "La recherche est insensible à la casse et aux espaces de bordure.",
+            "schema": {
+              "format": "email",
+              "example": "awa@example.com",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Paramètre `email` absent ou vide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Adresse e-mail invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quota de lecture dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lister les réservations d’un client",
+        "tags": [
+          "Réservations"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Salon Éclat — API de réservation",
+    "description": "Réservation de créneaux pour un salon de coiffure.\n\nTrois routes suffisent au parcours complet : lire l'agenda, réserver, relire ses\nréservations. Aucune authentification : le périmètre de l'exercice s'arrête à la\nréservation d'un visiteur.\n\n**Erreurs.** Toute réponse en échec porte la même forme — `statusCode`, `code`,\n`message`. Branchez vos traitements sur `code`, qui est stable ; `message`\ns'adresse à l'utilisateur et peut être reformulé.\n\n**Horodatages.** Tout est échangé en UTC, au format ISO 8601. L'agenda est\nconstruit sur les heures d'ouverture du salon en Europe/Paris, changements\nd'heure compris.\n\n**Quotas.** Les écritures et les lectures de réservations sont limitées par\nclient. Un dépassement renvoie 429.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Créneaux",
+      "description": "L'agenda publié par le salon."
+    },
+    {
+      "name": "Réservations",
+      "description": "Prise de rendez-vous et suivi."
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Développement local"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "SlotResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4f0d2d5a-8c3b-4e6f-9a21-7c5b1e3d8f40",
+            "description": "Identifiant à fournir à `POST /bookings`."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-12T08:00:00.000Z",
+            "description": "Début du créneau, en UTC. Le client l’affiche dans son fuseau."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-12T08:45:00.000Z"
+          },
+          "durationInMinutes": {
+            "type": "number",
+            "example": 45,
+            "description": "Durée du créneau, en minutes."
+          },
+          "available": {
+            "type": "boolean",
+            "example": true,
+            "description": "Faux dès qu’une réservation occupe le créneau."
+          }
+        },
+        "required": [
+          "id",
+          "startsAt",
+          "endsAt",
+          "durationInMinutes",
+          "available"
+        ]
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "SLOT_ALREADY_BOOKED",
+            "description": "Identifiant stable de l’erreur : SLOT_NOT_FOUND, SLOT_ALREADY_BOOKED, SLOT_NO_LONGER_BOOKABLE, INVALID_EMAIL, INVALID_CUSTOMER_NAME, INVALID_IDENTIFIER, VALIDATION_FAILED, TOO_MANY_REQUESTS, INTERNAL_ERROR."
+          },
+          "message": {
+            "example": "Ce créneau vient d'être réservé. Merci d'en choisir un autre.",
+            "description": "Message lisible. La validation de la requête en renvoie un par champ fautif, d’où le tableau.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "code",
+          "message"
+        ]
+      },
+      "CreateBookingDto": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4f0d2d5a-8c3b-4e6f-9a21-7c5b1e3d8f40",
+            "description": "Identifiant d’un créneau obtenu via `GET /slots`."
+          },
+          "customerName": {
+            "type": "string",
+            "example": "Awa Diallo",
+            "description": "Entre 2 et 80 caractères une fois les espaces superflus retirés."
+          },
+          "customerEmail": {
+            "type": "string",
+            "format": "email",
+            "example": "awa@example.com",
+            "description": "Normalisée en minuscules avant stockage."
+          }
+        },
+        "required": [
+          "slotId",
+          "customerName",
+          "customerEmail"
+        ]
+      },
+      "BookedSlotResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4f0d2d5a-8c3b-4e6f-9a21-7c5b1e3d8f40"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-12T08:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-12T08:45:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "BookingResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b1c9f0de-6a52-4d83-91f7-2e0a4c6b5d17"
+          },
+          "customerName": {
+            "type": "string",
+            "example": "Awa Diallo",
+            "description": "Nom normalisé : espaces superflus retirés."
+          },
+          "customerEmail": {
+            "type": "string",
+            "format": "email",
+            "example": "awa@example.com",
+            "description": "Adresse normalisée en minuscules, ce qui rend la recherche insensible à la casse."
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-05T14:32:08.117Z"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/BookedSlotResponse"
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "customerEmail",
+          "placedAt",
+          "slot"
+        ]
+      }
+    }
+  }
+}
