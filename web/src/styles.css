@@ -1,0 +1,264 @@
+:root {
+  --ink: #1f2430;
+  --ink-soft: #5d6577;
+  --line: #e2e5ec;
+  --accent: #8a5a44;
+  --accent-soft: #f6efe9;
+  --free: #2f7a52;
+  --taken: #9aa1b1;
+  --danger: #a32b2b;
+  --radius: 10px;
+
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fbfaf8;
+}
+
+.layout {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+}
+
+nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  padding-bottom: 0.2rem;
+  border-bottom: 2px solid transparent;
+}
+
+nav a.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 1.75rem 0 1rem;
+}
+
+.agenda-day h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin: 1.5rem 0 0.6rem;
+}
+
+.agenda-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slot-free:hover,
+.slot-free:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.slot-taken {
+  cursor: not-allowed;
+  background: #f3f4f6;
+  color: var(--taken);
+}
+
+.slot-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-state {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.slot-free .slot-state {
+  color: var(--free);
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: pointer;
+}
+
+button[type="submit"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.status {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.status-error {
+  border-color: #e7c4c4;
+  background: #fdf3f3;
+  color: var(--danger);
+}
+
+.status-success {
+  border-color: #c3dfce;
+  background: #f1f8f3;
+  color: var(--free);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(31 36 48 / 45%);
+}
+
+.dialog {
+  width: min(26rem, 100%);
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.dialog h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.dialog-slot {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+.dialog label,
+.email-form label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+input {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.email-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.email-row input {
+  margin-bottom: 0;
+}
+
+.booking-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.booking {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.booking-past {
+  border-left-color: var(--taken);
+  color: var(--ink-soft);
+}
+
+.booking h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+
+.booking p {
+  margin: 0.15rem 0;
+}
+
+.booking-period {
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-meta {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot,
+  button {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
