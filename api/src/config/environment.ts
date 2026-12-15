@@ -28,12 +28,21 @@ export function validateEnvironment(
   return { ...raw, PORT: port };
 }
 
+/**
+ * Refuse tout par défaut : ouvrir l'API à n'importe quelle origine doit être un
+ * geste explicite, pas la conséquence d'une variable oubliée.
+ */
 export function parseCorsOrigins(raw: string | undefined): string[] | boolean {
-  if (raw === undefined || raw.trim() === '' || raw.trim() === '*') {
+  const value = raw?.trim() ?? '';
+
+  if (value === '') {
+    return false;
+  }
+  if (value === '*') {
     return true;
   }
 
-  return raw
+  return value
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin !== '');
