@@ -19,7 +19,7 @@ dépôt sans rien exiger d'autre que Node.
 
 ```bash
 make up        # base de données, API et interface web
-make verify    # analyse statique, types, 181 tests, compilation
+make verify    # analyse statique, types, 198 tests, compilation
 ```
 
 | Adresse                                                      | Contenu                            |
@@ -47,7 +47,7 @@ Et les travaux facultatifs demandés en bonus :
 
 | Bonus                   | Où                                                      | Vérifié par                              |
 | ----------------------- | ------------------------------------------------------- | ---------------------------------------- |
-| Tests automatisés       | 203 tests sur les trois projets                          | `make verify`, `make integration`        |
+| Tests automatisés       | 220 tests sur les trois projets                          | `make verify`, `make integration`        |
 | Docker                  | [`docker-compose.yml`](docker-compose.yml)               | `make up`                                |
 | La seconde interface    | [`mobile/`](mobile/) — React Native                      | 55 tests                                 |
 | PWA                     | [`web/vite.config.ts`](web/vite.config.ts)               | precache contrôlé à chaque compilation   |
@@ -61,6 +61,7 @@ Et les travaux facultatifs demandés en bonus :
 - [Sécurité](#sécurité) — ce qui est durci, et la limite assumée
 - [Tests](#tests) — unitaires, bout en bout, intégration
 - [Intégration continue](#intégration-continue)
+- [Distribution de l'application mobile](#distribution-de-lapplication-mobile) — APK et installation web
 - [Choix techniques](#choix-techniques) — et leurs raisons
 - [Ce que j'améliorerais](#ce-que-jaméliorerais-avec-plus-de-temps)
 
@@ -357,7 +358,7 @@ d'amélioration plus bas.
 ## Tests
 
 ```bash
-make test        # les 161 tests unitaires des trois projets
+make test        # les 178 tests unitaires des trois projets
 make e2e         # les 20 tests de bout en bout de l'API
 make verify      # tout ce qui précède, plus les types et la compilation
 ```
@@ -367,7 +368,7 @@ Soit, projet par projet :
 | Projet    | Unitaires | Bout en bout | Intégration |
 | --------- | --------- | ------------ | ----------- |
 | `api/`    | 61        | 20           | 22          |
-| `web/`    | 45        | —            | —           |
+| `web/`    | 62        | —            | —           |
 | `mobile/` | 55        | —            | —           |
 
 Les tests ci-dessus tournent sans base de données : les cas d'usage dépendent de
@@ -416,6 +417,72 @@ modifiée sans régénération de `openapi.json` fait échouer la CI.
 Les tests d'intégration en sont volontairement absents : ils demandent une base
 de données, et leur place est dans une étape dédiée plutôt que dans la boucle de
 retour rapide. `make integration` la fournit, conteneur compris.
+
+## Distribution de l'application mobile
+
+L'interface web propose au visiteur d'emporter le salon sur son téléphone, par
+la page `/application`.
+
+### Une seule version d'APK suffit
+
+La question qui se pose d'ordinaire — « quel fichier pour quel appareil ? » —
+n'a pas lieu d'être ici, et il vaut la peine de dire pourquoi plutôt que de
+multiplier les fichiers par précaution.
+
+Deux axes de compatibilité existent côté Android, et un seul est une matrice :
+
+- **Le processeur.** Un APK peut être découpé par architecture, pour gagner en
+  poids. Le gabarit Android d'Expo ne le fait pas : `reactNativeArchitectures`
+  déclare `armeabi-v7a,arm64-v8a,x86,x86_64`, et aucun bloc `splits` ne figure
+  dans `app/build.gradle`. La compilation produit donc **un APK universel**, qui
+  embarque les quatre. Un seul fichier couvre tous les téléphones.
+- **La version du système.** Ce n'est pas une matrice mais un plancher. React
+  Native 0.88 déclare `minSdkVersion 24` et le greffon Gradle d'Expo retient la
+  même valeur : **Android 7.0**, sorti en 2016. Au-dessus, tout appareil
+  convient ; en dessous, aucune compilation de ce dépôt n'aboutirait.
+
+Un fichier, un minimum annoncé : il n'y a rien à faire choisir à l'utilisateur.
+
+### Ce que la page propose, selon l'appareil
+
+| Appareil     | Mise en avant                     | Également proposé                 |
+| ------------ | --------------------------------- | --------------------------------- |
+| Android      | L'APK                             | L'installation de la version web  |
+| iPhone, iPad | L'installation depuis Safari      | — l'APK y est inutilisable        |
+| Ordinateur   | L'installation de la version web  | L'APK, pour transfert             |
+
+La reconnaissance de l'appareil ne sert qu'à **ordonner** les options : toutes
+restent affichées et cliquables. Une erreur de détection coûte alors un
+défilement, jamais l'accès.
+
+Sur iPhone, Safari n'émet pas l'événement `beforeinstallprompt` : la page y
+décrit le menu de partage au lieu d'afficher un bouton qui ne ferait rien.
+
+La version d'Android lue dans l'en-tête `User-Agent` n'est pas fiable — depuis
+la réduction de cet en-tête, Chrome annonce « Android 10 » sur toutes les
+versions récentes. Elle ne sert donc qu'à écarter les appareils franchement
+anciens, dont les navigateurs, antérieurs à cette réduction, annoncent encore
+leur vraie version. Au-dessus du plancher, la page n'affirme rien de plus que ce
+qu'elle sait.
+
+### Produire et publier l'APK
+
+```bash
+cd mobile
+npx eas build --platform android --profile apk
+```
+
+Le profil `apk` de [`mobile/eas.json`](mobile/eas.json) produit l'APK universel
+décrit plus haut. Renseignez-y `EXPO_PUBLIC_API_URL` avec l'adresse de l'API
+déployée : sans cela, l'application compilée interrogerait `localhost`,
+c'est-à-dire le téléphone lui-même.
+
+Le fichier se publie en pièce jointe d'une *release* GitHub, et non dans le
+dépôt : une centaine de mégaoctets dans l'historique Git y resteraient pour
+toujours. L'adresse `…/releases/latest/download/salon-eclat.apk` suit
+automatiquement la dernière version publiée ; elle se renseigne dans
+`VITE_APK_URL` à la compilation du web. Laissée vide, la page se limite
+proprement à l'installation de la version web.
 
 ## Choix techniques
 

@@ -11,6 +11,12 @@ COPY . .
 ARG VITE_API_URL=http://localhost:3000
 ENV VITE_API_URL=$VITE_API_URL
 
+# Adresse de l'APK Android, publié en pièce jointe d'une « release ». Vide par
+# défaut : la page d'installation se limite alors à la version web, qui ne
+# dépend d'aucun fichier à héberger.
+ARG VITE_APK_URL=
+ENV VITE_APK_URL=$VITE_APK_URL
+
 RUN npm run build
 
 

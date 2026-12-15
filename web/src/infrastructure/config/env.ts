@@ -13,3 +13,18 @@ export function apiBaseUrl(): string {
 
   return configured.trim().replace(/\/+$/, '');
 }
+
+/**
+ * Adresse de l'APK Android, publiée en pièce jointe d'une « release » GitHub.
+ * Absente, la page de téléchargement se rabat sur l'installation web, qui ne
+ * dépend d'aucun fichier à héberger.
+ */
+export function androidPackageUrl(): string | null {
+  const configured = import.meta.env.VITE_APK_URL;
+
+  if (typeof configured !== 'string' || configured.trim() === '') {
+    return null;
+  }
+
+  return configured.trim();
+}
