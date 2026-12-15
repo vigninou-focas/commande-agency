@@ -1,8 +1,8 @@
 -- CreateTable
 CREATE TABLE "slots" (
     "id" UUID NOT NULL,
-    "starts_at" TIMESTAMPTZ(3) NOT NULL,
-    "ends_at" TIMESTAMPTZ(3) NOT NULL,
+    "starts_at" TIMESTAMP(3) NOT NULL,
+    "ends_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "slots_pkey" PRIMARY KEY ("id")
 );
@@ -13,7 +13,7 @@ CREATE TABLE "bookings" (
     "slot_id" UUID NOT NULL,
     "customer_name" VARCHAR(80) NOT NULL,
     "customer_email" VARCHAR(254) NOT NULL,
-    "placed_at" TIMESTAMPTZ(3) NOT NULL,
+    "placed_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "bookings_pkey" PRIMARY KEY ("id")
 );
