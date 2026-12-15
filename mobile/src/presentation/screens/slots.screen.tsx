@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { Slot } from '../../domain/entities/slot';
 import { DayHeading } from '../components/day-heading';
 import { EmptyState, ErrorState, LoadingState } from '../components/screen-state';
 import { SlotCard } from '../components/slot-card';
 import { useAvailableSlots } from '../hooks/use-available-slots';
+import { useNow } from '../hooks/use-now';
 import { useSlotSections } from '../hooks/use-slot-sections';
 import { colors, spacing, typography } from '../theme';
 import { BookingFormScreen } from './booking-form.screen';
@@ -13,9 +14,7 @@ export function SlotsScreen() {
   const { slots, isLoading, isRefreshing, error, refresh, reload } = useAvailableSlots();
   const sections = useSlotSections(slots);
   const [selected, setSelected] = useState<Slot | null>(null);
-
-  // L'instant de référence suit les données : un créneau devenu passé bascule au rafraîchissement.
-  const now = useMemo(() => new Date(), [slots]);
+  const now = useNow();
 
   const closeForm = useCallback(() => setSelected(null), []);
   const resynchronize = useCallback(() => {
