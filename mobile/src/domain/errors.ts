@@ -35,12 +35,6 @@ export class InvalidTimeRangeError extends DomainError {
   }
 }
 
-export class SlotNoLongerBookableError extends DomainError {
-  constructor() {
-    super('SLOT_NO_LONGER_BOOKABLE', "Ce créneau n'est plus réservable.");
-  }
-}
-
 export function isCodedError(error: unknown): error is CodedError {
   return (
     error instanceof Error &&

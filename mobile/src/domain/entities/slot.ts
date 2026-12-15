@@ -1,4 +1,3 @@
-import { SlotNoLongerBookableError } from '../errors';
 import { TimeRange } from '../value-objects/time-range';
 
 export class Slot {
@@ -14,11 +13,5 @@ export class Slot {
 
   isBookable(at: Date): boolean {
     return this.isAvailable && !this.period.startsBefore(at);
-  }
-
-  ensureBookable(at: Date): void {
-    if (!this.isBookable(at)) {
-      throw new SlotNoLongerBookableError();
-    }
   }
 }
