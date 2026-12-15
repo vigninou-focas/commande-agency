@@ -12,17 +12,70 @@ l'API et deux interfaces qui la consomment.
 Les trois projets suivent le même découpage en architecture hexagonale, avec un
 modèle de domaine explicite.
 
+## Prise en main
+
+Deux commandes. La première monte la pile complète, la seconde vérifie tout le
+dépôt sans rien exiger d'autre que Node.
+
+```bash
+make up        # base de données, API et interface web
+make verify    # analyse statique, types, 181 tests, compilation
+```
+
+| Adresse                                                      | Contenu                            |
+| ------------------------------------------------------------ | ---------------------------------- |
+| [localhost:5173](http://localhost:5173)                       | Interface web                      |
+| [localhost:3000](http://localhost:3000)                       | API                                |
+| [localhost:3000/docs](http://localhost:3000/docs)             | Documentation OpenAPI, interrogeable depuis le navigateur |
+
+`make` seul liste toutes les cibles. Le détail des démarrages, avec et sans
+Docker, est plus bas.
+
+## Ce que demande l'énoncé, et où le vérifier
+
+Chaque exigence est reliée au code qui la traite et au test qui la retient.
+
+| Exigence                                           | Route                        | Code                                                                                                      | Vérifié par                                                                                                                                                                              |
+| -------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Liste des créneaux, disponibles ou non             | `GET /slots`                 | [`slots.controller.ts:14`](api/src/scheduling/presentation/http/slots.controller.ts#L14)                    | [`booking.e2e-spec.ts:60`](api/test/booking.e2e-spec.ts#L60)                                                                                                                               |
+| Réserver un créneau (nom, e-mail, identifiant)     | `POST /bookings`             | [`bookings.controller.ts:48`](api/src/scheduling/presentation/http/bookings.controller.ts#L48)              | [`booking.e2e-spec.ts:129`](api/test/booking.e2e-spec.ts#L129)                                                                                                                             |
+| Refuser un créneau déjà pris, avec un message clair | `409 SLOT_ALREADY_BOOKED`    | [`prisma-slot.repository.ts:69`](api/src/scheduling/infrastructure/persistence/prisma/prisma-slot.repository.ts#L69) | [`booking.e2e-spec.ts:148`](api/test/booking.e2e-spec.ts#L148), [`…integration-spec.ts:107`](api/test/prisma-slot.repository.integration-spec.ts#L107), et `make race` |
+| Lister les réservations d'un client                | `GET /bookings?email=…`      | [`bookings.controller.ts:73`](api/src/scheduling/presentation/http/bookings.controller.ts#L73)              | [`booking.e2e-spec.ts:210`](api/test/booking.e2e-spec.ts#L210)                                                                                                                             |
+| Données stockées en base                           | —                            | [`schema.prisma`](api/prisma/schema.prisma)                                                                 | 22 tests d'intégration, `make integration`                                                                                                                                                 |
+
+Et les travaux facultatifs demandés en bonus :
+
+| Bonus                   | Où                                                      | Vérifié par                              |
+| ----------------------- | ------------------------------------------------------- | ---------------------------------------- |
+| Tests automatisés       | 203 tests sur les trois projets                          | `make verify`, `make integration`        |
+| Docker                  | [`docker-compose.yml`](docker-compose.yml)               | `make up`                                |
+| La seconde interface    | [`mobile/`](mobile/) — React Native                      | 55 tests                                 |
+| PWA                     | [`web/vite.config.ts`](web/vite.config.ts)               | precache contrôlé à chaque compilation   |
+| Contrat d'API           | [`api/openapi.json`](api/openapi.json)                   | [`openapi.e2e-spec.ts`](api/test/openapi.e2e-spec.ts) |
+
+## Sommaire
+
+- [Démarrage](#démarrage-avec-docker) — avec et sans Docker
+- [L'API](#lapi) — routes, erreurs, contrat OpenAPI
+- [Architecture](#architecture) — découpage en couches, agrégat, concurrence
+- [Sécurité](#sécurité) — ce qui est durci, et la limite assumée
+- [Tests](#tests) — unitaires, bout en bout, intégration
+- [Intégration continue](#intégration-continue)
+- [Choix techniques](#choix-techniques) — et leurs raisons
+- [Ce que j'améliorerais](#ce-que-jaméliorerais-avec-plus-de-temps)
+
 ## Démarrage avec Docker
 
 C'est le chemin le plus court : base de données, API et interface web en une
 commande.
 
 ```bash
-docker compose up --build
+make up                  # ou, sans make : docker compose up --build
 ```
 
-- API : <http://localhost:3000> (sonde de vie sur `/health`)
 - Interface web : <http://localhost:5173>
+- API : <http://localhost:3000> (sonde de vie sur `/health`)
+- Documentation de l'API : <http://localhost:3000/docs>
 
 À chaque démarrage, le conteneur applique les migrations puis complète l'agenda
 sur les deux semaines à venir (`SEED_ON_START` dans `docker-compose.yml`). Le
@@ -123,6 +176,24 @@ curl -X POST http://localhost:3000/bookings \
 curl 'http://localhost:3000/bookings?email=awa@example.com'
 ```
 
+### Contrat OpenAPI
+
+L'API se décrit elle-même. Une fois la pile démarrée, l'interface est sur
+[`/docs`](http://localhost:3000/docs) et le contrat brut sur `/docs-json` ; la
+même description est versionnée dans [`api/openapi.json`](api/openapi.json),
+pour qu'un changement de route apparaisse en revue comme n'importe quel autre
+changement de code.
+
+```bash
+make openapi     # régénère le contrat à partir du code, sans base de données
+```
+
+Un test de bout en bout relie chaque exigence de l'énoncé à une opération du
+contrat, puis compare le document généré au fichier versionné : oublier de
+régénérer fait échouer la suite.
+
+### Erreurs
+
 Les erreurs portent toutes un code stable destiné aux clients et un message
 destiné à l'utilisateur final :
 
@@ -151,14 +222,40 @@ des champs fautifs produite par `class-validator`, et non une phrase unique. Le
 cas se rencontre surtout en interrogeant l'API à la main : les deux interfaces
 valident la saisie avant tout appel réseau et affichent, elles, un message
 rédigé en français.
+
 ## Architecture
 
 Chaque projet est découpé en quatre couches, les dépendances ne pointant que
 vers l'intérieur :
 
+```mermaid
+flowchart LR
+  subgraph clients [Interfaces]
+    W["web/<br/>React · PWA"]
+    M["mobile/<br/>React Native"]
+  end
+
+  subgraph serveur ["api/"]
+    direction TB
+    P["presentation<br/>contrôleurs HTTP"]
+    A["application<br/>cas d'usage"]
+    D["domain<br/>entités · règles · ports"]
+    I["infrastructure<br/>Prisma · horloge"]
+  end
+
+  BD[("PostgreSQL 17")]
+
+  W -- "HTTP / JSON" --> P
+  M -- "HTTP / JSON" --> P
+  P --> A
+  A --> D
+  I -. "implémente les ports" .-> D
+  I --> BD
 ```
-presentation  ->  application  ->  domain  <-  infrastructure
-```
+
+Les flèches pleines sont des dépendances de compilation, et elles ne pointent
+que vers l'intérieur. La flèche pointillée est l'inversion : l'infrastructure
+dépend du domaine, jamais l'inverse.
 
 - **domain** : entités, objets-valeurs, règles et ports. Aucune dépendance
   externe, pas même au framework.
@@ -196,6 +293,26 @@ Cette traduction est verrouillée par un test d'intégration qui lance deux
 sauvegardes concurrentes sur le même créneau et exige une réussite, un rejet
 métier, et une seule ligne en base. Elle ne l'était pas jusqu'ici, et le défaut
 qui s'y cachait est décrit plus bas.
+
+Le comportement se constate directement, sur la pile démarrée :
+
+```console
+$ make race
+Course à la réservation
+  api      http://localhost:3000
+  créneau  4192468d-c5b9-4087-bc60-619d80c7fe9c (2026-12-15T16:15:00.000Z)
+  clients  6 requêtes simultanées
+
+   1 ×  201
+   5 ×  409 SLOT_ALREADY_BOOKED
+
+  réservations réellement enregistrées : 1
+
+✓ Une seule réservation retenue. Les 5 autres ont reçu 409 SLOT_ALREADY_BOOKED.
+```
+
+Le script sort en erreur si le compte ne tombe pas juste : il sert aussi de
+test de non-régression sur une pile réelle.
 
 ## Sécurité
 
@@ -240,10 +357,18 @@ d'amélioration plus bas.
 ## Tests
 
 ```bash
-cd api    && npm test && npm run test:e2e   # 61 unitaires + 15 de bout en bout
-cd web    && npm test                       # 45
-cd mobile && npm test                       # 55
+make test        # les 161 tests unitaires des trois projets
+make e2e         # les 20 tests de bout en bout de l'API
+make verify      # tout ce qui précède, plus les types et la compilation
 ```
+
+Soit, projet par projet :
+
+| Projet    | Unitaires | Bout en bout | Intégration |
+| --------- | --------- | ------------ | ----------- |
+| `api/`    | 61        | 20           | 22          |
+| `web/`    | 45        | —            | —           |
+| `mobile/` | 55        | —            | —           |
 
 Les tests ci-dessus tournent sans base de données : les cas d'usage dépendent de
 ports, et les scénarios HTTP de bout en bout injectent des adaptateurs en
@@ -257,15 +382,11 @@ des horodatages, la contrainte d'unicité sous concurrence — est couvert par u
 suite séparée, qui exige un vrai PostgreSQL :
 
 ```bash
-docker run -d --name salon-tests -e POSTGRES_USER=salon -e POSTGRES_PASSWORD=salon \
-  -e POSTGRES_DB=salon_test -p 127.0.0.1:55432:5432 postgres:17-alpine
-
-cd api
-DATABASE_URL='postgresql://salon:salon@localhost:55432/salon_test?schema=public' npm run db:deploy
-DATABASE_URL='postgresql://salon:salon@localhost:55432/salon_test?schema=public' npm run test:integration   # 22
-
-docker rm -f salon-tests
+make integration
 ```
+
+La cible monte un PostgreSQL jetable, applique les migrations, lance les 22
+tests, puis détruit le conteneur — y compris si la suite échoue.
 
 Ces tests tronquent les tables entre chaque cas. Un garde-fou refuse de démarrer
 sur une base dont le nom ne se termine pas par `_test`, pour qu'une `DATABASE_URL`
@@ -289,9 +410,12 @@ lint, typage et tests pour les trois projets, compilation pour l'API et le web.
 S'y ajoutent la construction des images Docker et un audit des dépendances. `.github/workflows/codeql.yml` complète par une analyse statique
 orientée sécurité.
 
+La suite de bout en bout compare le contrat OpenAPI publié au code : une route
+modifiée sans régénération de `openapi.json` fait échouer la CI.
+
 Les tests d'intégration en sont volontairement absents : ils demandent une base
 de données, et leur place est dans une étape dédiée plutôt que dans la boucle de
-retour rapide.
+retour rapide. `make integration` la fournit, conteneur compris.
 
 ## Choix techniques
 
@@ -328,6 +452,16 @@ agenda périmé induirait l'utilisateur en erreur.
 centaine de créneaux. Les deux interfaces s'ouvrent donc sur sept jours, avec un
 filtre « libres uniquement » et un élargissement à quatorze jours : le filtrage
 est fait par l'API (`from`, `to`, `onlyAvailable`), pas en mémoire côté client.
+
+**Contrat OpenAPI engendré depuis le code, pas écrit à côté.** Les décorateurs
+portent les exemples et les codes de retour ; `openapi.json` en découle. Une
+description tenue à la main dérive du jour au lendemain, et une description qui
+dérive est pire que pas de description.
+
+**Un Makefile à la racine.** Trois projets, trois jeux de scripts npm : sans
+point d'entrée commun, vérifier le dépôt demande de connaître les trois. `make
+verify` exécute exactement ce que la CI exécute, ce qui supprime la classe de
+pannes où le local est vert et la CI rouge.
 
 **Une seule identité visuelle.** Le web et le mobile partagent la même palette,
 la même typographie de titrage et la même grammaire de composants. Les jetons
