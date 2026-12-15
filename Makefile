@@ -19,6 +19,27 @@ define etape
 	@printf "\n$(TITRE)▸ %s$(FIN)\n" $(1)
 endef
 
+# Les dépendances sont une condition de presque toutes les cibles. Les déclarer
+# par leur dossier plutôt que par une cible fictive laisse make décider : il
+# n'installe que si `node_modules` manque ou si le verrou est plus récent, et
+# `make verify` fonctionne donc sur un dépôt fraîchement cloné.
+DEPS := api/node_modules web/node_modules mobile/node_modules
+
+api/node_modules: api/package-lock.json
+	@printf "$(TITRE)▸ Dépendances — API$(FIN)\n"
+	@cd api && npm ci
+	@touch $@
+
+web/node_modules: web/package-lock.json
+	@printf "$(TITRE)▸ Dépendances — web$(FIN)\n"
+	@cd web && npm ci
+	@touch $@
+
+mobile/node_modules: mobile/package-lock.json
+	@printf "$(TITRE)▸ Dépendances — mobile$(FIN)\n"
+	@cd mobile && npm ci
+	@touch $@
+
 .PHONY: help install verify lint typecheck test e2e integration build openapi race up down logs seed clean
 
 help: ## Affiche cette aide
@@ -27,18 +48,12 @@ help: ## Affiche cette aide
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 	@printf "\n"
 
-install: ## Installe les dépendances des trois projets
-	$(call etape,"API")
-	@cd api && npm ci
-	$(call etape,"Interface web")
-	@cd web && npm ci
-	$(call etape,"Application mobile")
-	@cd mobile && npm ci
+install: $(DEPS) ## Installe les dépendances manquantes des trois projets
 
-verify: lint typecheck test e2e build ## Vérification complète, sans base ni conteneur
+verify: $(DEPS) lint typecheck test e2e build ## Vérification complète, sans base ni conteneur
 	@printf "\n$(OK)✓ Tout est vert.$(FIN)\n\n"
 
-lint: ## Analyse statique des trois projets
+lint: $(DEPS) ## Analyse statique des trois projets
 	$(call etape,"Lint — API")
 	@cd api && npm run lint
 	$(call etape,"Lint — web")
@@ -46,7 +61,7 @@ lint: ## Analyse statique des trois projets
 	$(call etape,"Lint — mobile")
 	@cd mobile && npm run lint
 
-typecheck: ## Vérification des types des trois projets
+typecheck: $(DEPS) ## Vérification des types des trois projets
 	$(call etape,"Types — API")
 	@cd api && npm run typecheck
 	$(call etape,"Types — web")
@@ -54,7 +69,7 @@ typecheck: ## Vérification des types des trois projets
 	$(call etape,"Types — mobile")
 	@cd mobile && npm run typecheck
 
-test: ## Tests unitaires des trois projets
+test: $(DEPS) ## Tests unitaires des trois projets
 	$(call etape,"Tests — API")
 	@cd api && npm test
 	$(call etape,"Tests — web")
@@ -62,17 +77,17 @@ test: ## Tests unitaires des trois projets
 	$(call etape,"Tests — mobile")
 	@cd mobile && npm test
 
-e2e: ## Tests de bout en bout de l'API, contrat OpenAPI compris
+e2e: $(DEPS) ## Tests de bout en bout de l'API, contrat OpenAPI compris
 	$(call etape,"Bout en bout — API")
 	@cd api && npm run test:e2e
 
-build: ## Compile l'API et l'interface web
+build: $(DEPS) ## Compile l'API et l'interface web
 	$(call etape,"Compilation — API")
 	@cd api && npm run build
 	$(call etape,"Compilation — web")
 	@cd web && npm run build
 
-integration: ## Tests d'intégration sur un vrai PostgreSQL, monté puis détruit
+integration: api/node_modules ## Tests d'intégration sur un vrai PostgreSQL, monté puis détruit
 	$(call etape,"PostgreSQL jetable")
 	@docker rm -f $(BASE_TEST) >/dev/null 2>&1 || true
 	@docker run -d --name $(BASE_TEST) \
@@ -85,7 +100,7 @@ integration: ## Tests d'intégration sur un vrai PostgreSQL, monté puis détrui
 	@cd api && DATABASE_URL='$(URL_TEST)' npm run test:integration; \
 		code=$$?; docker rm -f $(BASE_TEST) >/dev/null; exit $$code
 
-openapi: ## Régénère api/openapi.json à partir du code
+openapi: $(DEPS) ## Régénère api/openapi.json à partir du code
 	$(call etape,"Contrat OpenAPI")
 	@cd api && npm run openapi
 
