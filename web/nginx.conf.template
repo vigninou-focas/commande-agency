@@ -1,0 +1,31 @@
+server {
+    listen 8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ${API_ORIGIN}; manifest-src 'self'" always;
+
+    # Le service worker ne doit jamais être servi depuis le cache du navigateur,
+    # sinon une nouvelle version de l'application ne serait jamais prise en compte.
+    location = /sw.js {
+        expires -1;
+    }
+
+    # Les fichiers d'assets portent une empreinte dans leur nom.
+    location /assets/ {
+        expires 1y;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
