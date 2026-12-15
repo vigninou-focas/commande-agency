@@ -249,6 +249,8 @@ agenda périmé induirait l'utilisateur en erreur.
    temps, et un coiffeur donné n'assure pas toutes les prestations.
 6. **Journalisation structurée et traçabilité.** Un identifiant de corrélation
    par requête, en JSON, pour exploiter les journaux en production.
-7. **Remonter `vite-plugin-pwa`.** Trois vulnérabilités modérées subsistent dans
-   ses dépendances de compilation (`workbox-build` -> `glob`). Elles ne touchent
-   pas le code livré au navigateur, mais la montée de version reste à faire.
+7. **Tester le mode hors ligne automatiquement.** Le contenu du service worker
+   n'est aujourd'hui vérifié qu'à la lecture. Un test de bout en bout qui coupe
+   le réseau et recharge la page garantirait que le manifeste de precache reste
+   complet, y compris après une montée de version des dépendances de
+   compilation.
