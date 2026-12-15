@@ -1,0 +1,19 @@
+export interface SlotDto {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  durationInMinutes: number;
+  available: boolean;
+}
+
+export interface BookingDto {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  placedAt: string;
+  slot: {
+    id: string;
+    startsAt: string;
+    endsAt: string;
+  };
+}
