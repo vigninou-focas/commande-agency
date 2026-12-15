@@ -7,20 +7,30 @@ export function DayHeading({ title }: { title: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
+      <View style={styles.rule} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   heading: {
-    backgroundColor: colors.background,
-    paddingBottom: spacing.sm,
-    paddingTop: spacing.md,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+    paddingBottom: spacing.sm + 2,
+    paddingTop: spacing.lg,
   },
   title: {
-    color: colors.text,
+    color: colors.textMuted,
     fontSize: typography.sectionTitle.fontSize,
     fontWeight: typography.sectionTitle.fontWeight,
-    textTransform: 'capitalize',
+    letterSpacing: typography.sectionTitle.letterSpacing,
+    textTransform: 'uppercase',
+  },
+  /** Trait de séparation qui court jusqu'au bord, à hauteur du libellé. */
+  rule: {
+    backgroundColor: colors.border,
+    flex: 1,
+    height: 1,
   },
 });

@@ -12,8 +12,16 @@ export interface AvailableSlots {
   reload: () => Promise<void>;
 }
 
-export function useAvailableSlots(): AvailableSlots {
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+export interface AvailableSlotsFilters {
+  onlyAvailable: boolean;
+  horizonInDays: number;
+}
+
+export function useAvailableSlots(filters: AvailableSlotsFilters): AvailableSlots {
   const { listAvailableSlots } = useUseCases();
+  const { onlyAvailable, horizonInDays } = filters;
   const [slots, setSlots] = useState<Slot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -36,7 +44,10 @@ export function useAvailableSlots(): AvailableSlots {
       }
 
       try {
-        const found = await listAvailableSlots.execute();
+        const found = await listAvailableSlots.execute({
+          to: new Date(Date.now() + horizonInDays * MILLISECONDS_PER_DAY),
+          onlyAvailable,
+        });
         if (!isMounted.current) {
           return;
         }
@@ -53,7 +64,7 @@ export function useAvailableSlots(): AvailableSlots {
         }
       }
     },
-    [listAvailableSlots],
+    [listAvailableSlots, onlyAvailable, horizonInDays],
   );
 
   useEffect(() => {

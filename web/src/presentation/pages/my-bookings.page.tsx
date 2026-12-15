@@ -35,7 +35,11 @@ export function MyBookingsPage() {
 
   return (
     <section>
+      <p className="overline">Suivi</p>
       <h1>Mes réservations</h1>
+      <p className="lead">
+        Retrouvez vos rendez-vous à partir de l'adresse utilisée pour réserver.
+      </p>
 
       <form onSubmit={search} className="email-form" noValidate>
         <label htmlFor={emailId}>Adresse e-mail</label>

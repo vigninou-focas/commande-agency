@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { Slot } from '../../domain/entities/slot';
+import { AgendaFiltersBar, type AgendaFilters } from '../components/agenda-filters';
 import { BookingDialog, type BookingFormValues } from '../components/booking-dialog';
 import { SlotAgenda } from '../components/slot-agenda';
 import { StatusMessage } from '../components/status-message';
@@ -14,7 +15,19 @@ export function SlotsPage() {
   const { listAvailableSlots, bookSlot } = useUseCases();
   const now = useNow();
 
-  const load = useCallback(() => listAvailableSlots.execute(), [listAvailableSlots]);
+  const [filters, setFilters] = useState<AgendaFilters>({
+    onlyAvailable: false,
+    horizonInDays: 7,
+  });
+
+  const load = useCallback(
+    () =>
+      listAvailableSlots.execute({
+        onlyAvailable: filters.onlyAvailable,
+        withinDays: filters.horizonInDays,
+      }),
+    [listAvailableSlots, filters.onlyAvailable, filters.horizonInDays],
+  );
   const agenda = useAsync(load);
 
   const [selected, setSelected] = useState<Slot | null>(null);
@@ -57,7 +70,11 @@ export function SlotsPage() {
 
   return (
     <section>
+      <p className="overline">Réservation</p>
       <h1>Choisir un créneau</h1>
+      <p className="lead">Choisissez l'heure qui vous convient.</p>
+
+      <AgendaFiltersBar value={filters} onChange={setFilters} />
 
       {confirmation !== undefined && (
         <StatusMessage tone="success">{confirmation}</StatusMessage>
@@ -76,7 +93,9 @@ export function SlotsPage() {
 
       {agenda.data?.length === 0 && (
         <StatusMessage tone="info">
-          Aucun créneau n'est ouvert pour le moment. Revenez un peu plus tard.
+          {filters.onlyAvailable
+            ? "Aucun créneau libre sur cette période. Élargissez l'horizon ou revenez plus tard."
+            : "Aucun créneau n'est ouvert pour le moment. Revenez un peu plus tard."}
         </StatusMessage>
       )}
 

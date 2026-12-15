@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radii, spacing, typography } from '../theme';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text } from 'react-native';
+import { usePressScale } from '../hooks/use-press-scale';
+import { colors, radii, shadows, spacing, typography } from '../theme';
 
 interface PrimaryButtonProps {
   label: string;
@@ -17,48 +18,51 @@ export function PrimaryButton({
   accessibilityHint,
 }: PrimaryButtonProps) {
   const inactive = disabled || busy;
+  const { scale, pressIn, pressOut } = usePressScale(0.97);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        inactive && styles.inactive,
-        pressed && !inactive && styles.pressed,
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator color={colors.surface} />
-      ) : (
-        <Text style={styles.label}>{label}</Text>
-      )}
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: inactive, busy }}
+        disabled={inactive}
+        onPress={onPress}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+        style={[styles.button, inactive ? styles.inactive : styles.active]}
+      >
+        {busy ? (
+          <ActivityIndicator color={colors.surface} />
+        ) : (
+          <Text style={styles.label}>{label}</Text>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
-    backgroundColor: colors.accent,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
+    minHeight: 54,
+    paddingHorizontal: spacing.lg,
+  },
+  active: {
+    backgroundColor: colors.text,
+    ...shadows.raised,
   },
   inactive: {
     backgroundColor: colors.disabled,
   },
-  pressed: {
-    opacity: 0.8,
-  },
   label: {
     color: colors.surface,
     fontSize: typography.label.fontSize,
-    fontWeight: typography.label.fontWeight,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
 });
