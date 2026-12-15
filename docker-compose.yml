@@ -7,9 +7,12 @@ services:
       POSTGRES_DB: salon
       TZ: Europe/Paris
     ports:
-      - "5432:5432"
+      # Exposé uniquement à la machine hôte, pour inspecter la base en local.
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U salon -d salon"]
       interval: 5s
@@ -18,13 +21,18 @@ services:
 
   api:
     build: ./api
+    init: true
     environment:
       DATABASE_URL: postgresql://salon:salon@db:5432/salon?schema=public
       PORT: 3000
-      CORS_ORIGINS: "*"
+      CORS_ORIGINS: "http://localhost:5173"
       TZ: Europe/Paris
+      # Remplit l'agenda de démonstration au premier démarrage.
+      SEED_ON_START: "true"
     ports:
       - "3000:3000"
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy

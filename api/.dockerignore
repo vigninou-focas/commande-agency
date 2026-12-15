@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+test
+.env
+*.tsbuildinfo
+src/**/*.spec.ts
+src/scheduling/infrastructure/persistence/prisma/generated
