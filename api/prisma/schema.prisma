@@ -1,16 +1,17 @@
 generator client {
   provider = "prisma-client"
-  output   = "../src/infrastructure/persistence/prisma/generated"
+  output   = "../src/scheduling/infrastructure/persistence/prisma/generated"
 }
 
 datasource db {
   provider = "postgresql"
 }
 
+/// Les horodatages sont persistés en UTC : le fuseau est une affaire d'affichage.
 model Slot {
   id       String   @id @db.Uuid
-  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
-  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+  startsAt DateTime @map("starts_at")
+  endsAt   DateTime @map("ends_at")
 
   booking Booking?
 
@@ -24,7 +25,7 @@ model Booking {
   slotId        String   @unique @map("slot_id") @db.Uuid
   customerName  String   @map("customer_name") @db.VarChar(80)
   customerEmail String   @map("customer_email") @db.VarChar(254)
-  placedAt      DateTime @map("placed_at") @db.Timestamptz(3)
+  placedAt      DateTime @map("placed_at")
 
   slot Slot @relation(fields: [slotId], references: [id], onDelete: Cascade)
 

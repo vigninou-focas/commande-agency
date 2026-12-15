@@ -1,9 +1,9 @@
 node_modules/
 dist/
 coverage/
-.tsbuildinfo
 *.tsbuildinfo
 
 .env
 
-src/infrastructure/persistence/prisma/generated/
+# Client généré par `prisma generate`
+src/scheduling/infrastructure/persistence/prisma/generated/
