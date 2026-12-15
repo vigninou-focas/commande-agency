@@ -17,8 +17,10 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#fbfaf8',
-        theme_color: '#8a5a44',
+        // Repris des jetons de styles.css : l'écran de lancement et la
+        // barre système doivent prolonger l'interface, pas la contredire.
+        background_color: '#faf7f2',
+        theme_color: '#a8834e',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
