@@ -24,9 +24,10 @@ docker compose up --build
 - API : <http://localhost:3000> (sonde de vie sur `/health`)
 - Interface web : <http://localhost:5173>
 
-Au premier démarrage, le conteneur applique les migrations puis remplit l'agenda
-sur deux semaines (`SEED_ON_START` dans `docker-compose.yml`). Le script est
-rejouable : relancer la pile ne crée pas de doublons.
+À chaque démarrage, le conteneur applique les migrations puis complète l'agenda
+sur les deux semaines à venir (`SEED_ON_START` dans `docker-compose.yml`). Le
+remplissage compare les heures de début déjà présentes : il est donc rejouable
+sans créer de doublons, et l'agenda repart toujours de la date du jour.
 
 Pour tout arrêter et repartir d'une base vierge :
 
@@ -38,16 +39,37 @@ docker compose down -v
 
 Node 20 ou plus et un PostgreSQL accessible sont nécessaires.
 
+### Base de données
+
+Le plus simple est de ne lancer que le conteneur PostgreSQL et de garder le
+reste en local :
+
+```bash
+docker compose up db
+```
+
+Sur un PostgreSQL déjà installé, créez le rôle et la base attendus par
+`api/.env.example` :
+
+```bash
+createuser salon --pwprompt      # mot de passe : salon
+createdb -O salon salon
+```
+
 ### API
 
 ```bash
 cd api
 cp .env.example .env          # ajustez DATABASE_URL si besoin
 npm install                   # génère le client Prisma au passage
-npm run db:migrate            # crée le schéma
-npm run db:seed               # remplit l'agenda sur deux semaines
+npm run db:deploy             # applique les migrations existantes
+npm run db:seed               # complète l'agenda sur deux semaines
 npm run start:dev
 ```
+
+`db:deploy` applique les migrations telles quelles. `db:migrate`
+(`prisma migrate dev`) est réservé au développement du schéma : il peut proposer
+de réinitialiser la base en cas de dérive.
 
 ### Interface web
 
@@ -87,6 +109,10 @@ recommandé pour la démonstration.
 `onlyAvailable=true`. Sans `from`, seuls les créneaux à venir sont renvoyés :
 proposer un créneau passé n'a pas de sens.
 
+Un créneau est renvoyé sous forme d'instants ISO 8601 en UTC (`startsAt`,
+`endsAt`) plutôt que d'une paire date / heure : le fuseau reste une affaire
+d'affichage, et les deux interfaces le restituent en heure locale.
+
 ```bash
 curl http://localhost:3000/slots
 
@@ -97,8 +123,8 @@ curl -X POST http://localhost:3000/bookings \
 curl 'http://localhost:3000/bookings?email=awa@example.com'
 ```
 
-Toutes les erreurs ont la même forme, avec un code stable destiné aux clients et
-un message rédigé pour l'utilisateur final :
+Les erreurs portent toutes un code stable destiné aux clients et un message
+destiné à l'utilisateur final :
 
 ```json
 {
@@ -116,8 +142,15 @@ un message rédigé pour l'utilisateur final :
 | `SLOT_NO_LONGER_BOOKABLE`| 422    | Le créneau a déjà commencé                     |
 | `INVALID_EMAIL`          | 422    | Adresse e-mail rejetée par le domaine          |
 | `INVALID_CUSTOMER_NAME`  | 422    | Nom trop court ou trop long                    |
+| `INVALID_IDENTIFIER`     | 422    | Identifiant de créneau qui n'est pas un UUID   |
 | `TOO_MANY_REQUESTS`      | 429    | Quota de requêtes dépassé                      |
+| `INTERNAL_ERROR`         | 500    | Erreur inattendue, détaillée côté serveur seul |
 
+Une exception : les erreurs de forme (`400`) renvoient dans `message` la liste
+des champs fautifs produite par `class-validator`, et non une phrase unique. Le
+cas se rencontre surtout en interrogeant l'API à la main : les deux interfaces
+valident la saisie avant tout appel réseau et affichent, elles, un message
+rédigé en français.
 ## Architecture
 
 Chaque projet est découpé en quatre couches, les dépendances ne pointant que
@@ -159,15 +192,24 @@ vérification en mémoire ne suffit pas : c'est l'index unique sur
 contrainte en `SlotAlreadyBookedError`, et le client reçoit un `409` avec un
 message clair plutôt qu'une erreur de base de données.
 
+Cette traduction est verrouillée par un test d'intégration qui lance deux
+sauvegardes concurrentes sur le même créneau et exige une réussite, un rejet
+métier, et une seule ligne en base. Elle ne l'était pas jusqu'ici, et le défaut
+qui s'y cachait est décrit plus bas.
+
 ## Sécurité
 
 - En-têtes durcis par `helmet` côté API, et par nginx côté web (CSP,
   `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 - CORS en liste blanche : sans `CORS_ORIGINS`, aucune origine n'est autorisée.
   Ouvrir l'API à tous (`*`) demande un geste explicite.
-- Quotas de requêtes par IP (`@nestjs/throttler`) : 120 requêtes par minute au
-  global, 10 pour la création d'une réservation, 20 pour la consultation par
-  e-mail.
+- Quotas de requêtes par client (`@nestjs/throttler`) : 120 requêtes par minute
+  au global, 10 pour la création d'une réservation, 20 pour la consultation par
+  e-mail. Le client est identifié par son adresse IP, ce qui suppose de déclarer
+  combien de reverse proxys sont traversés : `TRUSTED_PROXY_HOPS` vaut 0 par
+  défaut, c'est-à-dire aucune confiance accordée à l'en-tête `X-Forwarded-For`.
+  Mal réglé, le quota se compte sur la passerelle et devient global ; trop
+  permissif, le client choisit l'adresse qui lui est imputée.
 - Validation en deux temps : la couche HTTP vérifie la forme de la requête
   (`400`), le domaine vérifie les règles métier (`422`). Les champs inattendus
   sont rejetés, le corps est plafonné à 16 ko.
@@ -179,7 +221,16 @@ message clair plutôt qu'une erreur de base de données.
 - Images Docker sans dépendances de développement, exécutées en utilisateur non
   privilégié, avec `no-new-privileges`. Le port PostgreSQL n'est exposé qu'à la
   machine hôte.
-- `npm audit`, CodeQL et Dependabot tournent en intégration continue.
+- Aucune donnée personnelle mise en cache : les deux clients HTTP posent
+  `cache: 'no-store'` et `redirect: 'error'`, et ne transmettent aucun cookie.
+- `npm audit`, CodeQL et Dependabot tournent en intégration continue. L'API et
+  le web ne remontent aucune vulnérabilité. Le mobile en conserve 22, toutes
+  modérées et toutes dans l'outillage de test (`jest`, `jest-expo`) : elles ne
+  partent pas dans le bundle. Je n'ai volontairement pas forcé de version :
+  le projet embarque trois versions de `glob` aux API incompatibles, et un
+  `overrides` global y casserait silencieusement le filtrage de fichiers — un
+  défaut de ce type a déjà coûté le precache du service worker sur le web, et
+  il ne se voyait qu'à la construction à froid.
 
 **Limite connue et assumée** : `GET /bookings?email=…` renvoie les réservations
 de n'importe quelle adresse connue. C'est ce que demande l'énoncé, et le quota
@@ -189,15 +240,44 @@ d'amélioration plus bas.
 ## Tests
 
 ```bash
-cd api    && npm test && npm run test:e2e   # 53 + 10
-cd web    && npm test                       # 43
-cd mobile && npm test                       # 45
+cd api    && npm test && npm run test:e2e   # 61 unitaires + 15 de bout en bout
+cd web    && npm test                       # 45
+cd mobile && npm test                       # 55
 ```
 
-Les tests de l'API tournent sans base de données : les cas d'usage dépendent de
+Les tests ci-dessus tournent sans base de données : les cas d'usage dépendent de
 ports, et les scénarios HTTP de bout en bout injectent des adaptateurs en
 mémoire. C'est le bénéfice direct du découpage en couches, et cela garde la
 suite sous la seconde.
+
+### Tests d'intégration
+
+Ce qu'une suite en mémoire ne peut pas voir — le mappage Prisma, la conversion
+des horodatages, la contrainte d'unicité sous concurrence — est couvert par une
+suite séparée, qui exige un vrai PostgreSQL :
+
+```bash
+docker run -d --name salon-tests -e POSTGRES_USER=salon -e POSTGRES_PASSWORD=salon \
+  -e POSTGRES_DB=salon_test -p 127.0.0.1:55432:5432 postgres:17-alpine
+
+cd api
+DATABASE_URL='postgresql://salon:salon@localhost:55432/salon_test?schema=public' npm run db:deploy
+DATABASE_URL='postgresql://salon:salon@localhost:55432/salon_test?schema=public' npm run test:integration   # 22
+
+docker rm -f salon-tests
+```
+
+Ces tests tronquent les tables entre chaque cas. Un garde-fou refuse de démarrer
+sur une base dont le nom ne se termine pas par `_test`, pour qu'une `DATABASE_URL`
+mal copiée ne vide pas une base de travail. Ils ne tournent pas dans `npm test`,
+afin que la CI reste verte sans base.
+
+Ces tests ont d'ailleurs payé immédiatement : ils ont révélé que la traduction
+de la violation de contrainte unique ne fonctionnait pas. Avec l'adaptateur
+`@prisma/adapter-pg`, Prisma 7 ne renseigne pas `meta.target` mais place le nom
+de l'index au fond de l'erreur du pilote. Une vraie course entre deux clients
+renvoyait donc un `500` au lieu du `409` annoncé, sans qu'aucun test existant
+puisse s'en apercevoir.
 
 L'horloge est injectée partout où le temps intervient, ce qui rend les
 scénarios reproductibles.
@@ -205,9 +285,13 @@ scénarios reproductibles.
 ## Intégration continue
 
 `.github/workflows/ci.yml` vérifie, à chaque poussée et sur chaque pull request :
-lint, typage, tests unitaires, tests de bout en bout, compilation des trois
-projets, construction des images Docker et audit des dépendances.
-`.github/workflows/codeql.yml` ajoute une analyse statique orientée sécurité.
+lint, typage et tests pour les trois projets, compilation pour l'API et le web.
+S'y ajoutent la construction des images Docker et un audit des dépendances. `.github/workflows/codeql.yml` complète par une analyse statique
+orientée sécurité.
+
+Les tests d'intégration en sont volontairement absents : ils demandent une base
+de données, et leur place est dans une étape dédiée plutôt que dans la boucle de
+retour rapide.
 
 ## Choix techniques
 
@@ -223,6 +307,15 @@ traduction se fait dans un mappeur explicite.
 Prisma, qui garantit une sémantique UTC de bout en bout. Le fuseau du salon
 (`TZ` dans `docker-compose.yml`) ne sert qu'à générer l'agenda et à l'afficher.
 
+**Domaine dupliqué dans les trois projets, volontairement.** `EmailAddress`,
+`CustomerName`, `TimeRange`, `Slot` et `Booking` existent en version proche dans
+`api/`, `web/` et `mobile/`. C'est assumé : trois déployables indépendants, pas
+de build partagé à outiller, et une validation côté client qui évite un
+aller-retour réseau pour une adresse mal saisie. Le coût d'un espace de travail
+npm et d'un paquet commun dépasserait, pour trois objets-valeurs, le bénéfice.
+Si le domaine grossissait — prestations, coiffeurs, règles de fermeture — je
+sortirais un paquet `@salon/domain` et je versionnerais ses règles.
+
 **Pas de bibliothèque d'état côté client.** Deux écrans et trois appels réseau
 ne justifient pas une dépendance supplémentaire ; un hook de chargement
 asynchrone suffit.
@@ -230,6 +323,16 @@ asynchrone suffit.
 **PWA.** L'interface web est installable et sa coquille fonctionne hors ligne.
 Les appels à `/slots` et `/bookings` restent en réseau uniquement : afficher un
 agenda périmé induirait l'utilisateur en erreur.
+
+**Agenda filtré par défaut.** Deux semaines d'ouverture représentent plus d'une
+centaine de créneaux. Les deux interfaces s'ouvrent donc sur sept jours, avec un
+filtre « libres uniquement » et un élargissement à quatorze jours : le filtrage
+est fait par l'API (`from`, `to`, `onlyAvailable`), pas en mémoire côté client.
+
+**Une seule identité visuelle.** Le web et le mobile partagent la même palette,
+la même typographie de titrage et la même grammaire de composants. Les jetons
+sont déclarés une fois par projet (`web/src/styles.css`,
+`mobile/src/presentation/theme.ts`) et jamais écrits en dur dans un composant.
 
 ## Ce que j'améliorerais avec plus de temps
 
@@ -240,13 +343,13 @@ agenda périmé induirait l'utilisateur en erreur.
    manque le cas d'usage, la route et l'écran.
 3. **Paginer `GET /slots`.** L'agenda tient sur deux semaines aujourd'hui ;
    au-delà, une pagination par curseur s'impose.
-4. **Tests d'intégration sur une vraie base.** Les tests actuels couvrent le
-   métier mais pas les requêtes Prisma. Un conteneur PostgreSQL éphémère
-   permettrait de vérifier le mappage et la contrainte d'unicité en conditions
-   réelles.
-5. **Modéliser les prestations.** Un créneau est aujourd'hui une durée fixe de
+4. **Modéliser les prestations.** Un créneau est aujourd'hui une durée fixe de
    45 minutes. Une coupe, une couleur et un brushing n'occupent pas le même
    temps, et un coiffeur donné n'assure pas toutes les prestations.
+5. **Gérer les fêtes mobiles et les congés.** Les fermetures exceptionnelles se
+   déclarent au format « MM-JJ », donc reconduites chaque année : Pâques et
+   l'Ascension passent au travers, et une fermeture ponctuelle demande un
+   déploiement. Une table de fermetures, administrable, serait la suite.
 6. **Journalisation structurée et traçabilité.** Un identifiant de corrélation
    par requête, en JSON, pour exploiter les journaux en production.
 7. **Tester le mode hors ligne automatiquement.** Le contenu du service worker
