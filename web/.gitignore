@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Fichiers d'environnement : seul le gabarit est versionné.
+.env*
+!.env.example

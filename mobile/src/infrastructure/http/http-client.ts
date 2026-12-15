@@ -51,6 +51,11 @@ export class HttpClient {
         ...init,
         signal: controller.signal,
         headers: { Accept: 'application/json', ...init.headers },
+        // Les réponses portent des données personnelles : rien ne doit être
+        // conservé par le cache du système, ni suivi vers un autre hôte.
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
       });
     } catch {
       // Expiration du délai et coupure réseau se rejoignent ici : dans les deux cas le serveur est injoignable.
