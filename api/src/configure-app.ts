@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { parseCorsOrigins } from './config/environment.js';
+import { DOCUMENTATION_PATH, mountDocumentation } from './openapi.js';
 import { ApiExceptionFilter } from './shared/presentation/api-exception.filter.js';
 
 /** Une réservation tient en quelques centaines d'octets. */
@@ -29,6 +30,23 @@ export function configureApp(app: NestExpressApplication): void {
   );
   app.useGlobalFilters(new ApiExceptionFilter());
   app.enableCors({ origin: parseCorsOrigins(config.get<string>('CORS_ORIGINS')) });
+
+  // Swagger construit sa page avec des scripts et des styles en ligne. Plutôt
+  // que d'assouplir la politique de toute l'API, on la réécrit pour ce seul
+  // chemin : les routes de données gardent la politique stricte posée au-dessus.
+  app.use(
+    `/${DOCUMENTATION_PATH}`,
+    helmet.contentSecurityPolicy({
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+      },
+    }),
+  );
+  mountDocumentation(app);
 
   // Les quotas se comptent par client : sans ce réglage, toutes les requêtes
   // relayées par un proxy partagent l'adresse de la passerelle. Le nombre de
