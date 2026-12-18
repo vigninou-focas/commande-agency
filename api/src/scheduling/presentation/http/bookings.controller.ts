@@ -52,13 +52,14 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Réserver un créneau',
     description:
-      'La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.',
+      'La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à trois rendez-vous à venir ; les rendez-vous passés ne comptent pas.',
   })
   @ApiCreatedResponse({ type: BookingResponse })
   @ApiBadRequestResponse({ description: 'Champ manquant ou corps mal formé.', type: ApiErrorResponse })
   @ApiNotFoundResponse({ description: 'Aucun créneau ne porte cet identifiant.', type: ApiErrorResponse })
   @ApiConflictResponse({
-    description: 'Le créneau est déjà réservé (`SLOT_ALREADY_BOOKED`).',
+    description:
+      'Le créneau est déjà réservé (`SLOT_ALREADY_BOOKED`), ou le client a atteint son quota de rendez-vous à venir (`BOOKING_QUOTA_REACHED`).',
     type: ApiErrorResponse,
   })
   @ApiUnprocessableEntityResponse({

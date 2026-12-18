@@ -53,3 +53,12 @@ export class SlotNoLongerBookableError extends DomainError {
     );
   }
 }
+
+export class BookingQuotaReachedError extends DomainError {
+  constructor(maximum: number) {
+    super(
+      'BOOKING_QUOTA_REACHED',
+      `Vous avez déjà ${maximum} rendez-vous à venir. Honorez-en un, ou annulez-le, avant d'en réserver un nouveau.`,
+    );
+  }
+}

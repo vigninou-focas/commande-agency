@@ -18,4 +18,11 @@ export interface CustomerBookingRecord {
  */
 export abstract class BookingQueries {
   abstract listForCustomer(email: EmailAddress): Promise<CustomerBookingRecord[]>;
+
+  /**
+   * Nombre de rendez-vous d'un client qui n'ont pas encore commencé, à
+   * l'instant donné. Le quota s'appuie dessus : l'instant est fourni par
+   * l'appelant plutôt que lu ici, pour que les scénarios restent reproductibles.
+   */
+  abstract countUpcomingForCustomer(email: EmailAddress, now: Date): Promise<number>;
 }

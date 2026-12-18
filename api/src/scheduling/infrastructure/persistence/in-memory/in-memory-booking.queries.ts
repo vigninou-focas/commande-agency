@@ -10,6 +10,12 @@ export class InMemoryBookingQueries extends BookingQueries {
     super();
   }
 
+  async countUpcomingForCustomer(email: EmailAddress, now: Date): Promise<number> {
+    const records = await this.listForCustomer(email);
+
+    return records.filter((record) => record.startsAt.getTime() > now.getTime()).length;
+  }
+
   async listForCustomer(email: EmailAddress): Promise<CustomerBookingRecord[]> {
     const slots = await this.slots.search({});
 

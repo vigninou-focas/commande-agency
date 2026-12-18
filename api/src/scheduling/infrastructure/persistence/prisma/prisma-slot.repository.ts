@@ -1,9 +1,14 @@
-import { SlotAlreadyBookedError } from '../../../domain/errors.js';
+import { createHash } from 'node:crypto';
+import { BookingQuotaReachedError, SlotAlreadyBookedError } from '../../../domain/errors.js';
 import { Slot } from '../../../domain/entities/slot.js';
 import {
   SlotRepository,
   type SlotSearchCriteria,
 } from '../../../domain/repositories/slot.repository.js';
+import {
+  hasReachedBookingQuota,
+  MAX_UPCOMING_BOOKINGS_PER_CUSTOMER,
+} from '../../../domain/services/booking-quota.js';
 import { SlotId } from '../../../domain/value-objects/slot-id.js';
 import { Prisma } from './generated/client.js';
 import { PrismaConnection } from './prisma-connection.js';
@@ -43,6 +48,31 @@ export class PrismaSlotRepository extends SlotRepository {
 
     try {
       await this.connection.client.$transaction(async (tx) => {
+        if (booking !== null) {
+          const email = booking.customer.email.value;
+
+          // Compter puis insérer n'est sûr que si personne n'insère entre les
+          // deux : deux demandes simultanées liraient le même compte, encore
+          // sous la limite, et la dépasseraient ensemble. Le verrou sérialise
+          // les réservations d'un même client et se relâche avec la
+          // transaction. Il ne gêne aucun autre client.
+          // `$executeRaw` plutôt que `$queryRaw` : la fonction de verrouillage
+          // renvoie `void`, un type que Prisma ne sait pas désérialiser en
+          // colonne. Ici, seul le nombre de lignes touchées revient.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${advisoryKeyFor(email)})`;
+
+          // `placedAt` porte l'instant de la demande, donné par l'horloge
+          // injectée : s'en servir ici évite d'en lire une seconde, qui
+          // rendrait le décompte dépendant de la durée de la transaction.
+          const upcoming = await tx.booking.count({
+            where: { customerEmail: email, slot: { startsAt: { gt: booking.placedAt } } },
+          });
+
+          if (hasReachedBookingQuota(upcoming)) {
+            throw new BookingQuotaReachedError(MAX_UPCOMING_BOOKINGS_PER_CUSTOMER);
+          }
+        }
+
         await tx.slot.upsert({
           where: { id: slot.id.value },
           create: { id: slot.id.value, startsAt, endsAt },
@@ -107,4 +137,15 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+/**
+ * Clé du verrou consultatif, dérivée de l'adresse du client.
+ *
+ * Le calcul est fait ici plutôt que par `hashtext` côté PostgreSQL : cette
+ * fonction interne n'est pas documentée, et rien ne garantit la stabilité de
+ * son résultat d'une version à l'autre.
+ */
+function advisoryKeyFor(email: string): bigint {
+  return createHash('sha256').update(email).digest().readBigInt64BE(0);
 }
