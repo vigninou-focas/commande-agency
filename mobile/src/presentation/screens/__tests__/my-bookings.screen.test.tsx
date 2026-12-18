@@ -27,6 +27,7 @@ async function renderScreen(bookings: InMemoryBookingRepository) {
     listAvailableSlots: new ListAvailableSlots(new InMemorySlotRepository([slot]), new FixedClock(now)),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    clock: new FixedClock(now),
   };
 
   render(

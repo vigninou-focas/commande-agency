@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Clock } from '../application/clock';
 import { BookSlot } from '../application/use-cases/book-slot.use-case';
 import { ListAvailableSlots } from '../application/use-cases/list-available-slots.use-case';
 import { ListCustomerBookings } from '../application/use-cases/list-customer-bookings.use-case';
@@ -12,6 +13,12 @@ export interface UseCases {
   listAvailableSlots: ListAvailableSlots;
   bookSlot: BookSlot;
   listCustomerBookings: ListCustomerBookings;
+  /**
+   * Les écrans en ont besoin autant que les cas d'usage : savoir si un créneau
+   * est encore réservable est une question d'heure courante. L'exposer ici est
+   * ce qui permet de rejouer un scénario à un instant fixé.
+   */
+  clock: Clock;
 }
 
 export function createUseCases(): UseCases {
@@ -24,6 +31,7 @@ export function createUseCases(): UseCases {
     listAvailableSlots: new ListAvailableSlots(slots, clock),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    clock,
   };
 }
 

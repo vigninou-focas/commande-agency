@@ -11,6 +11,12 @@ export interface UseCases {
   listAvailableSlots: ListAvailableSlots;
   bookSlot: BookSlot;
   listCustomerBookings: ListCustomerBookings;
+  /**
+   * Les pages en ont besoin autant que les cas d'usage : savoir si un créneau
+   * est encore réservable est une question d'heure courante. L'exposer ici est
+   * ce qui permet de rejouer un scénario à un instant fixé.
+   */
+  now: () => Date;
 }
 
 export interface ContainerOptions {
@@ -27,10 +33,13 @@ export function buildUseCases(options: ContainerOptions = {}): UseCases {
   const slots = new ApiSlotRepository(http);
   const bookings = new ApiBookingRepository(http);
 
+  const now = options.now ?? (() => new Date());
+
   return {
-    listAvailableSlots: new ListAvailableSlots(slots, options.now ?? (() => new Date())),
+    listAvailableSlots: new ListAvailableSlots(slots, now),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    now,
   };
 }
 

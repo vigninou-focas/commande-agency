@@ -24,6 +24,7 @@ export function renderApp(options: RenderOptions): RenderResult & { useCases: Us
     ),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    now: () => options.now,
   };
 
   const result = render(
