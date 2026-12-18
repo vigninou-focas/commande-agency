@@ -16,6 +16,7 @@ import { ErrorState } from '../components/screen-state';
 import { TextField } from '../components/text-field';
 import { formatDay, formatTimeRange } from '../formatting';
 import { useBookSlot } from '../hooks/use-book-slot';
+import { useBookingQuota } from '../hooks/use-booking-quota';
 import { useRememberedEmail } from '../hooks/use-remembered-email';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
@@ -34,6 +35,9 @@ export function BookingFormScreen({ slot, onClose, onBooked, onSlotTaken }: Book
   const { email, setEmail, remember } = useRememberedEmail();
   const [name, setName] = useState('');
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
+
+  const quota = useBookingQuota(email);
+  const isQuotaReached = quota?.isReached === true;
 
   useEffect(() => {
     if (errorCode === SLOT_ALREADY_BOOKED) {
@@ -128,10 +132,17 @@ export function BookingFormScreen({ slot, onClose, onBooked, onSlotTaken }: Book
           value={email}
         />
 
+        {isQuotaReached && (
+          <ErrorState
+            message={`Cette adresse détient déjà ${quota.maximum} rendez-vous à venir, soit le maximum. Honorez-en un, ou annulez-le, avant d’en réserver un nouveau.`}
+          />
+        )}
+
         {error !== null && <ErrorState message={error} />}
 
         <PrimaryButton
           busy={isSubmitting}
+          disabled={isQuotaReached}
           label="Confirmer la réservation"
           onPress={() => {
             void handleSubmit();

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { BookSlot } from '../application/use-cases/book-slot.use-case';
+import { CheckBookingQuota } from '../application/use-cases/check-booking-quota.use-case';
 import { ListAvailableSlots } from '../application/use-cases/list-available-slots.use-case';
 import { ListCustomerBookings } from '../application/use-cases/list-customer-bookings.use-case';
 import { apiBaseUrl } from '../infrastructure/config/env';
@@ -11,6 +12,7 @@ export interface UseCases {
   listAvailableSlots: ListAvailableSlots;
   bookSlot: BookSlot;
   listCustomerBookings: ListCustomerBookings;
+  checkBookingQuota: CheckBookingQuota;
   /**
    * Les pages en ont besoin autant que les cas d'usage : savoir si un créneau
    * est encore réservable est une question d'heure courante. L'exposer ici est
@@ -39,6 +41,7 @@ export function buildUseCases(options: ContainerOptions = {}): UseCases {
     listAvailableSlots: new ListAvailableSlots(slots, now),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    checkBookingQuota: new CheckBookingQuota(bookings, now),
     now,
   };
 }

@@ -1,6 +1,7 @@
 import { render, type RenderResult } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { BookSlot } from '../application/use-cases/book-slot.use-case';
+import { CheckBookingQuota } from '../application/use-cases/check-booking-quota.use-case';
 import { ListAvailableSlots } from '../application/use-cases/list-available-slots.use-case';
 import { ListCustomerBookings } from '../application/use-cases/list-customer-bookings.use-case';
 import type { Slot } from '../domain/entities/slot';
@@ -13,10 +14,14 @@ export interface RenderOptions {
   slots: Slot[];
   now: Date;
   route?: string;
+  /** Limite que l'API est censée publier ; les scénarios de quota l'abaissent. */
+  maxUpcomingBookings?: number;
 }
 
 export function renderApp(options: RenderOptions): RenderResult & { useCases: UseCases } {
-  const bookings = new InMemoryBookingRepository(options.slots);
+  const bookings = new InMemoryBookingRepository(options.slots, {
+    maxUpcomingBookings: options.maxUpcomingBookings ?? 2,
+  });
   const useCases: UseCases = {
     listAvailableSlots: new ListAvailableSlots(
       new InMemorySlotRepository(options.slots),
@@ -24,6 +29,7 @@ export function renderApp(options: RenderOptions): RenderResult & { useCases: Us
     ),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    checkBookingQuota: new CheckBookingQuota(bookings, () => options.now),
     now: () => options.now,
   };
 

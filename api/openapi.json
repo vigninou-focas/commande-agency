@@ -97,7 +97,7 @@
     },
     "/bookings": {
       "post": {
-        "description": "La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à trois rendez-vous à venir ; les rendez-vous passés ne comptent pas.",
+        "description": "La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à deux rendez-vous à venir : la troisième demande est refusée tant qu’il n’en a pas honoré ou annulé un. Les rendez-vous passés ne comptent pas, et la limite est lisible sur `GET /bookings/policy`.",
         "operationId": "BookingsController_create",
         "parameters": [],
         "requestBody": {
@@ -239,6 +239,39 @@
           }
         },
         "summary": "Lister les réservations d’un client",
+        "tags": [
+          "Réservations"
+        ]
+      }
+    },
+    "/bookings/policy": {
+      "get": {
+        "description": "Permet à une interface d’avertir le client avant l’envoi plutôt que de le laisser se heurter à un refus. La règle reste appliquée par l’API : cette route l’expose, elle ne la délègue pas.",
+        "operationId": "BookingsController_policy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPolicyResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quota de lecture dépassé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lire la limite de rendez-vous à venir",
         "tags": [
           "Réservations"
         ]
@@ -428,6 +461,20 @@
           "customerEmail",
           "placedAt",
           "slot"
+        ]
+      },
+      "BookingPolicyResponse": {
+        "type": "object",
+        "properties": {
+          "maxUpcomingBookingsPerCustomer": {
+            "type": "number",
+            "example": 2,
+            "minimum": 1,
+            "description": "Nombre de rendez-vous à venir qu’un même client peut détenir. La tentative suivante est refusée avec le code `BOOKING_QUOTA_REACHED`."
+          }
+        },
+        "required": [
+          "maxUpcomingBookingsPerCustomer"
         ]
       }
     }

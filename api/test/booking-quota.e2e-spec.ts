@@ -91,6 +91,15 @@ describe('Quota de réservations par client', () => {
     }).expect(201);
   });
 
+  it('publie la limite appliquée, pour que les interfaces ne la recopient pas', async () => {
+    const response = await request(app.getHttpServer()).get('/bookings/policy').expect(200);
+
+    // Le test ne vérifie pas que la limite vaut deux, mais qu'elle vaut la même
+    // chose que la règle appliquée : une interface qui lit cette route et un
+    // client qui se heurte au refus parlent forcément du même nombre.
+    expect(response.body).toEqual({ maxUpcomingBookingsPerCustomer: limite });
+  });
+
   it('ne compte pas les rendez-vous déjà passés', async () => {
     const passes = [
       slotAt('2026-12-10T09:00:00.000Z'),

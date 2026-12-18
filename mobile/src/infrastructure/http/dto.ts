@@ -18,6 +18,10 @@ export interface BookingDto {
   };
 }
 
+export interface BookingPolicyDto {
+  maxUpcomingBookingsPerCustomer: number;
+}
+
 export interface ApiErrorDto {
   statusCode: number;
   code: string;

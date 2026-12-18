@@ -5,7 +5,7 @@
  * ne pèse plus. Compter depuis toujours reviendrait à fermer la porte au client
  * le plus fidèle, ce qu'aucun salon ne souhaite.
  */
-export const MAX_UPCOMING_BOOKINGS_PER_CUSTOMER = 3;
+export const MAX_UPCOMING_BOOKINGS_PER_CUSTOMER = 2;
 
 export function hasReachedBookingQuota(upcomingBookings: number): boolean {
   return upcomingBookings >= MAX_UPCOMING_BOOKINGS_PER_CUSTOMER;

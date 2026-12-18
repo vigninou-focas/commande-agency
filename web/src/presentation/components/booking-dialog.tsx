@@ -3,6 +3,7 @@ import type { Slot } from '../../domain/entities/slot';
 import { CustomerName } from '../../domain/value-objects/customer-name';
 import { EmailAddress } from '../../domain/value-objects/email-address';
 import { formatDay, formatPeriod } from '../formatting';
+import { useBookingQuota } from '../hooks/use-booking-quota';
 import { StatusMessage } from './status-message';
 
 export interface BookingFormValues {
@@ -50,8 +51,13 @@ export function BookingDialog({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [onClose]);
 
+  const quota = useBookingQuota(customerEmail);
+  const isQuotaReached = quota?.isReached === true;
+
   const isComplete =
-    CustomerName.isValid(customerName) && EmailAddress.isValid(customerEmail);
+    CustomerName.isValid(customerName) &&
+    EmailAddress.isValid(customerEmail) &&
+    !isQuotaReached;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -90,6 +96,13 @@ export function BookingDialog({
             disabled={isSubmitting}
             required
           />
+
+          {isQuotaReached && (
+            <StatusMessage tone="error">
+              Cette adresse détient déjà {quota.maximum} rendez-vous à venir, soit le
+              maximum. Honorez-en un, ou annulez-le, avant d’en réserver un nouveau.
+            </StatusMessage>
+          )}
 
           {error !== undefined && <StatusMessage tone="error">{error}</StatusMessage>}
 

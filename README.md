@@ -30,7 +30,7 @@ dépôt sans rien exiger d'autre que Node.
 
 ```bash
 make up        # base de données, API et interface web
-make verify    # analyse statique, types, 206 tests, compilation
+make verify    # analyse statique, types, 226 tests, compilation
 ```
 
 | Adresse                                                      | Contenu                            |
@@ -50,18 +50,19 @@ Chaque exigence est reliée au code qui la traite et au test qui la retient.
 | Exigence                                           | Route                        | Code                                                                                                      | Vérifié par                                                                                                                                                                              |
 | -------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Liste des créneaux, disponibles ou non             | `GET /slots`                 | [`slots.controller.ts:14`](api/src/scheduling/presentation/http/slots.controller.ts#L14)                    | [`booking.e2e-spec.ts:60`](api/test/booking.e2e-spec.ts#L60)                                                                                                                               |
-| Réserver un créneau (nom, e-mail, identifiant)     | `POST /bookings`             | [`bookings.controller.ts:48`](api/src/scheduling/presentation/http/bookings.controller.ts#L48)              | [`booking.e2e-spec.ts:129`](api/test/booking.e2e-spec.ts#L129)                                                                                                                             |
-| Refuser un créneau déjà pris, avec un message clair | `409 SLOT_ALREADY_BOOKED`    | [`prisma-slot.repository.ts:69`](api/src/scheduling/infrastructure/persistence/prisma/prisma-slot.repository.ts#L69) | [`booking.e2e-spec.ts:148`](api/test/booking.e2e-spec.ts#L148), [`…integration-spec.ts:107`](api/test/prisma-slot.repository.integration-spec.ts#L107), et `make race` |
-| Lister les réservations d'un client                | `GET /bookings?email=…`      | [`bookings.controller.ts:73`](api/src/scheduling/presentation/http/bookings.controller.ts#L73)              | [`booking.e2e-spec.ts:210`](api/test/booking.e2e-spec.ts#L210)                                                                                                                             |
+| Réserver un créneau (nom, e-mail, identifiant)     | `POST /bookings`             | [`bookings.controller.ts:52`](api/src/scheduling/presentation/http/bookings.controller.ts#L52)              | [`booking.e2e-spec.ts:129`](api/test/booking.e2e-spec.ts#L129)                                                                                                                             |
+| Refuser un créneau déjà pris, avec un message clair | `409 SLOT_ALREADY_BOOKED`    | [`prisma-slot.repository.ts:99`](api/src/scheduling/infrastructure/persistence/prisma/prisma-slot.repository.ts#L99) | [`booking.e2e-spec.ts:148`](api/test/booking.e2e-spec.ts#L148), [`…integration-spec.ts:107`](api/test/prisma-slot.repository.integration-spec.ts#L107), et `make race` |
+| Lister les réservations d'un client                | `GET /bookings?email=…`      | [`bookings.controller.ts:91`](api/src/scheduling/presentation/http/bookings.controller.ts#L91)              | [`booking.e2e-spec.ts:210`](api/test/booking.e2e-spec.ts#L210)                                                                                                                             |
+| Limiter un client à deux rendez-vous à venir        | `409 BOOKING_QUOTA_REACHED`  | [`booking-quota.ts:8`](api/src/scheduling/domain/services/booking-quota.ts#L8), [`prisma-slot.repository.ts:62`](api/src/scheduling/infrastructure/persistence/prisma/prisma-slot.repository.ts#L62) | [`booking-quota.e2e-spec.ts:75`](api/test/booking-quota.e2e-spec.ts#L75), [`booking-quota.integration-spec.ts:58`](api/test/booking-quota.integration-spec.ts#L58) |
 | Données stockées en base                           | —                            | [`schema.prisma`](api/prisma/schema.prisma)                                                                 | 25 tests d'intégration, `make integration`                                                                                                                                                 |
 
 Et les travaux facultatifs demandés en bonus :
 
 | Bonus                   | Où                                                      | Vérifié par                              |
 | ----------------------- | ------------------------------------------------------- | ---------------------------------------- |
-| Tests automatisés       | 231 tests sur les trois projets                          | `make verify`, `make integration`        |
+| Tests automatisés       | 251 tests sur les trois projets                          | `make verify`, `make integration`        |
 | Docker                  | [`docker-compose.yml`](docker-compose.yml)               | `make up`                                |
-| La seconde interface    | [`mobile/`](mobile/) — React Native                      | 55 tests                                 |
+| La seconde interface    | [`mobile/`](mobile/) — React Native                      | 64 tests                                 |
 | PWA                     | [`web/vite.config.ts`](web/vite.config.ts)               | precache contrôlé à chaque compilation   |
 | Contrat d'API           | [`api/openapi.json`](api/openapi.json)                   | [`openapi.e2e-spec.ts`](api/test/openapi.e2e-spec.ts) |
 
@@ -170,6 +171,7 @@ Sous une version antérieure, la CLI affiche un avertissement à chaque commande
 | `GET`   | `/slots`                    | Créneaux à venir, avec leur disponibilité                  |
 | `POST`  | `/bookings`                 | `201` et la réservation créée                              |
 | `GET`   | `/bookings?email=…`         | Réservations d'un client, triées par heure de créneau      |
+| `GET`   | `/bookings/policy`          | Limite de rendez-vous à venir, pour que les interfaces avertissent |
 | `GET`   | `/health`                   | Sonde de vie                                               |
 
 `GET /slots` accepte `from` et `to` (dates ISO 8601) ainsi que
@@ -188,6 +190,8 @@ curl -X POST http://localhost:3000/bookings \
   -d '{"slotId":"<uuid>","customerName":"Awa Diallo","customerEmail":"awa@example.com"}'
 
 curl 'http://localhost:3000/bookings?email=awa@example.com'
+
+curl http://localhost:3000/bookings/policy
 ```
 
 ### Contrat OpenAPI
@@ -224,7 +228,7 @@ destiné à l'utilisateur final :
 | `VALIDATION_FAILED`      | 400    | Corps ou paramètres mal formés                 |
 | `SLOT_NOT_FOUND`         | 404    | Le créneau n'existe pas                        |
 | `SLOT_ALREADY_BOOKED`    | 409    | Le créneau est déjà pris                       |
-| `BOOKING_QUOTA_REACHED`  | 409    | Le client a déjà trois rendez-vous à venir     |
+| `BOOKING_QUOTA_REACHED`  | 409    | Le client a déjà deux rendez-vous à venir      |
 | `SLOT_NO_LONGER_BOOKABLE`| 422    | Le créneau a déjà commencé                     |
 | `INVALID_EMAIL`          | 422    | Adresse e-mail rejetée par le domaine          |
 | `INVALID_CUSTOMER_NAME`  | 422    | Nom trop court ou trop long                    |
@@ -331,14 +335,15 @@ test de non-régression sur une pile réelle.
 
 ### Quota par client
 
-Un même client ne peut pas monopoliser l'agenda : **trois rendez-vous à venir
-au maximum**. Les rendez-vous passés ne comptent pas, sans quoi un client
-fidèle finirait par ne plus pouvoir réserver du tout.
+Un même client ne peut pas monopoliser l'agenda : **deux rendez-vous à venir
+au maximum**, le troisième est refusé. Les rendez-vous passés ne comptent pas,
+sans quoi un client fidèle finirait par ne plus pouvoir réserver du tout.
 
-La règle est vérifiée deux fois, et ce n'est pas une redondance :
+La règle est vérifiée trois fois, et aucune de ces trois n'est de trop :
 
-- dans le cas d'usage, pour que le client reçoive un message explicite dans le
-  cas courant ;
+- dans l'interface, pour avertir avant l'envoi plutôt qu'après le refus ;
+- dans le cas d'usage de l'API, pour que la réponse porte un message explicite
+  dans le cas courant ;
 - dans la transaction d'écriture, parce que compter puis insérer n'est sûr que
   si personne n'insère entre les deux. Deux demandes simultanées liraient le
   même compte, encore sous la limite, et le dépasseraient ensemble.
@@ -347,9 +352,17 @@ PostgreSQL arbitre cette course par un verrou consultatif posé sur l'adresse du
 client (`pg_advisory_xact_lock`), relâché avec la transaction. Il sérialise les
 réservations d'un même client et ne gêne aucun autre.
 
-Le test d'intégration lance cinq réservations simultanées pour une même adresse
-et exige trois réussites, deux refus et trois lignes en base. Vérifié en
-retirant le verrou : les cinq passent, et le quota ne vaut plus rien.
+Le test d'intégration lance quatre réservations simultanées pour une même
+adresse et exige deux réussites, deux refus et deux lignes en base. Vérifié en
+retirant le verrou : les quatre passent, et le quota ne vaut plus rien.
+
+Les deux interfaces, elles, ne connaissent pas le chiffre : elles le lisent sur
+`GET /bookings/policy`. Une règle métier recopiée dans trois dépôts finit
+toujours par diverger dans deux d'entre eux ; celle-ci n'a qu'un domicile, le
+domaine de l'API. Le contrôle côté client est un confort, et rien de plus : il
+épargne un aller-retour inutile et explique la situation au bon moment, mais
+deux onglets ouverts le contournent en une seconde. C'est la transaction qui
+garantit, l'interface qui renseigne.
 
 **Limite assumée, la même qu'ailleurs** : l'adresse e-mail n'est pas vérifiée.
 Un visiteur décidé repart avec une autre adresse. C'est un garde-fou contre
@@ -399,8 +412,8 @@ d'amélioration plus bas.
 ## Tests
 
 ```bash
-make test        # les 184 tests unitaires des trois projets
-make e2e         # les 22 tests de bout en bout de l'API
+make test        # les 203 tests unitaires des trois projets
+make e2e         # les 23 tests de bout en bout de l'API
 make verify      # tout ce qui précède, plus les types et la compilation
 ```
 

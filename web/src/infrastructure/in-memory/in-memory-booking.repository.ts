@@ -4,13 +4,17 @@ import {
   BookingRepository,
   type BookingRequest,
 } from '../../domain/repositories/booking.repository';
+import type { BookingPolicy } from '../../domain/services/booking-quota';
 import type { EmailAddress } from '../../domain/value-objects/email-address';
 import { ApiError } from '../http/errors';
 
 export class InMemoryBookingRepository extends BookingRepository {
   private readonly bookings: Booking[] = [];
 
-  constructor(private readonly slots: Slot[] = []) {
+  constructor(
+    private readonly slots: Slot[] = [],
+    private readonly policy: BookingPolicy = { maxUpcomingBookings: 2 },
+  ) {
     super();
   }
 
@@ -49,5 +53,9 @@ export class InMemoryBookingRepository extends BookingRepository {
     return Promise.resolve(
       this.bookings.filter((booking) => booking.customerEmail === email.value),
     );
+  }
+
+  readPolicy(): Promise<BookingPolicy> {
+    return Promise.resolve(this.policy);
   }
 }

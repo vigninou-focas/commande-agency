@@ -7,11 +7,24 @@ export class EmailAddress {
   private constructor(readonly value: string) {}
 
   static create(raw: string): EmailAddress {
-    const normalized = raw.trim().toLowerCase();
-    if (normalized.length > MAX_LENGTH || !EMAIL_PATTERN.test(normalized)) {
+    if (!EmailAddress.isValid(raw)) {
       throw new InvalidEmailAddressError(raw);
     }
-    return new EmailAddress(normalized);
+    return new EmailAddress(EmailAddress.normalize(raw));
+  }
+
+  /**
+   * Répond sans lever, pour les écrans qui interrogent une saisie en cours : la
+   * règle reste celle de `create`, elle n'est pas réécrite ailleurs.
+   */
+  static isValid(raw: string): boolean {
+    const normalized = EmailAddress.normalize(raw);
+
+    return normalized.length <= MAX_LENGTH && EMAIL_PATTERN.test(normalized);
+  }
+
+  private static normalize(raw: string): string {
+    return raw.trim().toLowerCase();
   }
 
   equals(other: EmailAddress): boolean {

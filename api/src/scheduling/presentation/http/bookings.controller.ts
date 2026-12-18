@@ -27,7 +27,10 @@ import {
 import { ApiErrorResponse } from '../../../shared/presentation/api-error.response.js';
 import { BookSlot } from '../../application/use-cases/book-slot.use-case.js';
 import { ListCustomerBookings } from '../../application/use-cases/list-customer-bookings.use-case.js';
+import { ReadBookingPolicy } from '../../application/use-cases/read-booking-policy.use-case.js';
+import type { BookingPolicyView } from '../../application/views/booking-policy.view.js';
 import type { BookingView } from '../../application/views/booking.view.js';
+import { BookingPolicyResponse } from './dto/booking-policy.response.js';
 import { BookingResponse } from './dto/booking.response.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import { ListBookingsQueryDto } from './dto/list-bookings.query-dto.js';
@@ -43,6 +46,7 @@ export class BookingsController {
   constructor(
     private readonly bookSlot: BookSlot,
     private readonly listCustomerBookings: ListCustomerBookings,
+    private readonly readBookingPolicy: ReadBookingPolicy,
   ) {}
 
   @Post()
@@ -52,7 +56,7 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Réserver un créneau',
     description:
-      'La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à trois rendez-vous à venir ; les rendez-vous passés ne comptent pas.',
+      'La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à deux rendez-vous à venir : la troisième demande est refusée tant qu’il n’en a pas honoré ou annulé un. Les rendez-vous passés ne comptent pas, et la limite est lisible sur `GET /bookings/policy`.',
   })
   @ApiCreatedResponse({ type: BookingResponse })
   @ApiBadRequestResponse({ description: 'Champ manquant ou corps mal formé.', type: ApiErrorResponse })
@@ -69,6 +73,19 @@ export class BookingsController {
   @ApiTooManyRequestsResponse({ description: 'Quota d’écriture dépassé.', type: ApiErrorResponse })
   create(@Body() body: CreateBookingDto): Promise<BookingView> {
     return this.bookSlot.execute(body);
+  }
+
+  @Get('policy')
+  @Throttle(BOOKING_READ_THROTTLE)
+  @ApiOperation({
+    summary: 'Lire la limite de rendez-vous à venir',
+    description:
+      'Permet à une interface d’avertir le client avant l’envoi plutôt que de le laisser se heurter à un refus. La règle reste appliquée par l’API : cette route l’expose, elle ne la délègue pas.',
+  })
+  @ApiOkResponse({ type: BookingPolicyResponse })
+  @ApiTooManyRequestsResponse({ description: 'Quota de lecture dépassé.', type: ApiErrorResponse })
+  policy(): BookingPolicyView {
+    return this.readBookingPolicy.execute();
   }
 
   @Get()
