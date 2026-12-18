@@ -12,6 +12,17 @@ l'API et deux interfaces qui la consomment.
 Les trois projets suivent le même découpage en architecture hexagonale, avec un
 modèle de domaine explicite.
 
+## Démo en ligne
+
+L'application est déployée et testable sans rien installer :
+
+- **Interface web** : https://commande-agency.sacof.tech
+- **API** : https://api.commande-agency.sacof.tech (par exemple [`GET /slots`](https://api.commande-agency.sacof.tech/slots) ou [`GET /health`](https://api.commande-agency.sacof.tech/health))
+
+L'API et l'interface web tournent dans deux conteneurs séparés, derrière un
+reverse proxy qui gère le HTTPS. Chaque commit poussé sur `main` est
+redéployé automatiquement.
+
 ## Prise en main
 
 Deux commandes. La première monte la pile complète, la seconde vérifie tout le
