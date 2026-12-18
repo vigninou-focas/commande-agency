@@ -53,7 +53,7 @@ Chaque exigence est reliée au code qui la traite et au test qui la retient.
 | Réserver un créneau (nom, e-mail, identifiant)     | `POST /bookings`             | [`bookings.controller.ts:48`](api/src/scheduling/presentation/http/bookings.controller.ts#L48)              | [`booking.e2e-spec.ts:129`](api/test/booking.e2e-spec.ts#L129)                                                                                                                             |
 | Refuser un créneau déjà pris, avec un message clair | `409 SLOT_ALREADY_BOOKED`    | [`prisma-slot.repository.ts:69`](api/src/scheduling/infrastructure/persistence/prisma/prisma-slot.repository.ts#L69) | [`booking.e2e-spec.ts:148`](api/test/booking.e2e-spec.ts#L148), [`…integration-spec.ts:107`](api/test/prisma-slot.repository.integration-spec.ts#L107), et `make race` |
 | Lister les réservations d'un client                | `GET /bookings?email=…`      | [`bookings.controller.ts:73`](api/src/scheduling/presentation/http/bookings.controller.ts#L73)              | [`booking.e2e-spec.ts:210`](api/test/booking.e2e-spec.ts#L210)                                                                                                                             |
-| Données stockées en base                           | —                            | [`schema.prisma`](api/prisma/schema.prisma)                                                                 | 22 tests d'intégration, `make integration`                                                                                                                                                 |
+| Données stockées en base                           | —                            | [`schema.prisma`](api/prisma/schema.prisma)                                                                 | 25 tests d'intégration, `make integration`                                                                                                                                                 |
 
 Et les travaux facultatifs demandés en bonus :
 
@@ -400,7 +400,7 @@ d'amélioration plus bas.
 
 ```bash
 make test        # les 184 tests unitaires des trois projets
-make e2e         # les 20 tests de bout en bout de l'API
+make e2e         # les 22 tests de bout en bout de l'API
 make verify      # tout ce qui précède, plus les types et la compilation
 ```
 
