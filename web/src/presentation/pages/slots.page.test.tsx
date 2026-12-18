@@ -131,6 +131,70 @@ describe('Écran de réservation', () => {
     );
   });
 
+  it("avertit et verrouille l'envoi quand l'adresse a atteint son plafond", async () => {
+    const user = userEvent.setup();
+    const libre = buildSlot('slot-5', new Date(2026, 11, 18, 9, 0).toISOString());
+    const { useCases } = renderApp({
+      slots: [...slotsOfTheDay(), libre],
+      now: NOW,
+      maxUpcomingBookings: 2,
+    });
+
+    for (const slotId of ['slot-1', 'slot-3']) {
+      await useCases.bookSlot.execute({
+        slotId,
+        customerName: 'Awa Diallo',
+        customerEmail: 'awa@example.com',
+      });
+    }
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Réserver le créneau du .*18 décembre, 09:00 – 09:45/,
+      }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nom'), 'Awa Diallo');
+    await user.type(within(dialog).getByLabelText('Adresse e-mail'), 'awa@example.com');
+
+    expect(await within(dialog).findByText(/déjà 2 rendez-vous à venir/)).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+  });
+
+  it("laisse réserver l'adresse qui n'a pas atteint son plafond", async () => {
+    const user = userEvent.setup();
+    const libre = buildSlot('slot-5', new Date(2026, 11, 18, 9, 0).toISOString());
+    const { useCases } = renderApp({
+      slots: [...slotsOfTheDay(), libre],
+      now: NOW,
+      maxUpcomingBookings: 2,
+    });
+
+    await useCases.bookSlot.execute({
+      slotId: 'slot-1',
+      customerName: 'Awa Diallo',
+      customerEmail: 'awa@example.com',
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Réserver le créneau du .*18 décembre, 09:00 – 09:45/,
+      }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nom'), 'Awa Diallo');
+    await user.type(within(dialog).getByLabelText('Adresse e-mail'), 'awa@example.com');
+
+    // Le contrôle met un court instant à répondre : on attend qu'il ait eu
+    // lieu, faute de quoi le test passerait sans rien vérifier.
+    await waitFor(() => {
+      expect(within(dialog).queryByText(/rendez-vous à venir/)).toBeNull();
+    });
+    expect(within(dialog).getByRole('button', { name: 'Confirmer' })).toBeEnabled();
+  });
+
   it('invite à revenir quand aucun créneau n\'est ouvert', async () => {
     renderApp({ slots: [], now: NOW });
 

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BookSlot } from '../../../application/use-cases/book-slot.use-case';
+import { CheckBookingQuota } from '../../../application/use-cases/check-booking-quota.use-case';
 import { ListAvailableSlots } from '../../../application/use-cases/list-available-slots.use-case';
 import { ListCustomerBookings } from '../../../application/use-cases/list-customer-bookings.use-case';
 import {
@@ -27,6 +28,7 @@ async function renderScreen(bookings: InMemoryBookingRepository) {
     listAvailableSlots: new ListAvailableSlots(new InMemorySlotRepository([slot]), new FixedClock(now)),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    checkBookingQuota: new CheckBookingQuota(bookings, new FixedClock(now)),
     clock: new FixedClock(now),
   };
 

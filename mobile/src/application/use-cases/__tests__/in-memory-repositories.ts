@@ -8,6 +8,7 @@ import {
   SlotRepository,
   type SlotSearchCriteria,
 } from '../../../domain/repositories/slot.repository';
+import { BookingPolicy } from '../../../domain/services/booking-quota';
 import { EmailAddress } from '../../../domain/value-objects/email-address';
 import { Clock } from '../../clock';
 
@@ -60,6 +61,7 @@ export class InMemoryBookingRepository extends BookingRepository {
   constructor(
     private readonly slots: Slot[] = [],
     private readonly clock: Clock = new FixedClock(new Date('2026-12-15T09:00:00.000Z')),
+    private readonly policy: BookingPolicy = { maxUpcomingBookings: 2 },
   ) {
     super();
   }
@@ -94,5 +96,9 @@ export class InMemoryBookingRepository extends BookingRepository {
 
   async findByCustomerEmail(email: EmailAddress): Promise<Booking[]> {
     return this.bookings.filter((booking) => booking.customer.email.equals(email));
+  }
+
+  async readPolicy(): Promise<BookingPolicy> {
+    return this.policy;
   }
 }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BookSlot } from '../../../application/use-cases/book-slot.use-case';
+import { CheckBookingQuota } from '../../../application/use-cases/check-booking-quota.use-case';
 import { ListAvailableSlots } from '../../../application/use-cases/list-available-slots.use-case';
 import { ListCustomerBookings } from '../../../application/use-cases/list-customer-bookings.use-case';
 import {
@@ -8,6 +9,8 @@ import {
   InMemorySlotRepository,
 } from '../../../application/use-cases/__tests__/in-memory-repositories';
 import { Slot } from '../../../domain/entities/slot';
+import { CustomerName } from '../../../domain/value-objects/customer-name';
+import { EmailAddress } from '../../../domain/value-objects/email-address';
 import { TimeRange } from '../../../domain/value-objects/time-range';
 import { HttpError } from '../../../infrastructure/http/http-client';
 import { Container, type UseCases } from '../../container';
@@ -26,6 +29,7 @@ function renderForm(bookings: InMemoryBookingRepository, handlers: Partial<Handl
     listAvailableSlots: new ListAvailableSlots(new InMemorySlotRepository([slot]), new FixedClock(now)),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    checkBookingQuota: new CheckBookingQuota(bookings, new FixedClock(now)),
     clock: new FixedClock(now),
   };
 
@@ -49,6 +53,15 @@ interface Handlers {
   onBooked: jest.Mock;
   onClose: jest.Mock;
   onSlotTaken: jest.Mock;
+}
+
+/** Créneau d'un autre jour, pour garnir l'agenda d'un client déjà servi. */
+function slotStartingOn(day: number): Slot {
+  return Slot.restore({
+    id: `slot-${day}`,
+    period: TimeRange.create(new Date(2026, 11, day, 9, 0), new Date(2026, 11, day, 9, 45)),
+    available: true,
+  });
 }
 
 function fillAndSubmit(name = 'Awa Diallo', email = 'awa@example.com') {
@@ -99,6 +112,30 @@ describe('BookingFormScreen', () => {
 
     expect(await screen.findByText("Ce créneau vient d'être réservé.")).toBeTruthy();
     await waitFor(() => expect(onSlotTaken).toHaveBeenCalled());
+  });
+
+  it("verrouille l'envoi quand l'adresse a atteint son plafond", async () => {
+    const dejaPris = [slotStartingOn(17), slotStartingOn(18)];
+    const bookings = new InMemoryBookingRepository(
+      [slot, ...dejaPris],
+      new FixedClock(now),
+      { maxUpcomingBookings: 2 },
+    );
+    for (const pris of dejaPris) {
+      await bookings.place({
+        slotId: pris.id,
+        customerName: CustomerName.create('Awa Diallo'),
+        customerEmail: EmailAddress.create('awa@example.com'),
+      });
+    }
+    renderForm(bookings);
+
+    fireEvent.changeText(screen.getByLabelText('Nom complet'), 'Awa Diallo');
+    fireEvent.changeText(screen.getByLabelText('Adresse e-mail'), 'awa@example.com');
+
+    expect(await screen.findByText(/déjà 2 rendez-vous à venir/)).toBeTruthy();
+    expect(screen.getByLabelText('Confirmer la réservation')).toBeDisabled();
+    expect(bookings.placed).toHaveLength(2);
   });
 
   it('ferme le formulaire sur demande', () => {

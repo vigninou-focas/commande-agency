@@ -17,3 +17,7 @@ export interface BookingDto {
     endsAt: string;
   };
 }
+
+export interface BookingPolicyDto {
+  maxUpcomingBookingsPerCustomer: number;
+}
