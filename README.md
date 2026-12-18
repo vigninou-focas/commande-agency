@@ -103,7 +103,9 @@ docker compose down -v
 
 ## Démarrage sans Docker
 
-Node 20 ou plus et un PostgreSQL accessible sont nécessaires.
+La version de Node attendue est celle du fichier `.nvmrc` à la racine, que
+`nvm use` sélectionne et que la CI lit directement. Un PostgreSQL accessible
+est également nécessaire.
 
 ### Base de données
 
@@ -158,9 +160,8 @@ npm start
 Sur un appareil physique, `localhost` désigne le téléphone : remplacez-le par
 l'adresse IP de votre machine sur le réseau local.
 
-Expo 58 réclame Node 22.13 ou plus. Le projet se compile et se teste sous Node
-20, mais la CLI affiche un avertissement à chaque commande ; Node 22 LTS est
-recommandé pour la démonstration.
+Expo 58 réclame Node 22.13 ou plus, ce que la version du `.nvmrc` satisfait.
+Sous une version antérieure, la CLI affiche un avertissement à chaque commande.
 
 ## L'API
 
@@ -453,6 +454,13 @@ orientée sécurité.
 
 La suite de bout en bout compare le contrat OpenAPI publié au code : une route
 modifiée sans régénération de `openapi.json` fait échouer la CI.
+
+Un même contrôle vise la version de Node. Les images Docker la figent dans leur
+`FROM`, la CI et les postes de travail la lisent dans `.nvmrc` : deux
+déclarations qu'une montée de version automatique suffit à désaccorder, et l'on
+se met alors à tester le code sur une version que l'on ne livre pas.
+`scripts/verifie-version-de-node.sh` les confronte, dans la CI comme dans
+`make verify`, et refuse l'écart.
 
 Les tests d'intégration en sont volontairement absents : ils demandent une base
 de données, et leur place est dans une étape dédiée plutôt que dans la boucle de

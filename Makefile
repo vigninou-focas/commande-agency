@@ -50,8 +50,12 @@ help: ## Affiche cette aide
 
 install: $(DEPS) ## Installe les dépendances manquantes des trois projets
 
-verify: $(DEPS) lint typecheck test e2e build ## Vérification complète, sans base ni conteneur
+verify: $(DEPS) versions lint typecheck test e2e build ## Vérification complète, sans base ni conteneur
 	@printf "\n$(OK)✓ Tout est vert.$(FIN)\n\n"
+
+versions: ## Confronte la version de Node des images Docker à celle du .nvmrc
+	$(call etape,"Version de Node")
+	@./scripts/verifie-version-de-node.sh
 
 lint: $(DEPS) ## Analyse statique des trois projets
 	$(call etape,"Lint — API")
