@@ -26,6 +26,7 @@ function renderForm(bookings: InMemoryBookingRepository, handlers: Partial<Handl
     listAvailableSlots: new ListAvailableSlots(new InMemorySlotRepository([slot]), new FixedClock(now)),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    clock: new FixedClock(now),
   };
 
   const props: Handlers = {

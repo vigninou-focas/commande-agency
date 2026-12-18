@@ -33,6 +33,7 @@ function buildUseCases(slots: SlotRepository): UseCases {
     listAvailableSlots: new ListAvailableSlots(slots, new FixedClock(now)),
     bookSlot: new BookSlot(bookings),
     listCustomerBookings: new ListCustomerBookings(bookings),
+    clock: new FixedClock(now),
   };
 }
 

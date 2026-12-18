@@ -20,7 +20,7 @@ export interface AvailableSlotsFilters {
 }
 
 export function useAvailableSlots(filters: AvailableSlotsFilters): AvailableSlots {
-  const { listAvailableSlots } = useUseCases();
+  const { listAvailableSlots, clock } = useUseCases();
   const { onlyAvailable, horizonInDays } = filters;
   const [slots, setSlots] = useState<Slot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,8 +44,10 @@ export function useAvailableSlots(filters: AvailableSlotsFilters): AvailableSlot
       }
 
       try {
+        // Même horloge que la borne basse posée par le cas d'usage : deux
+        // sources de temps donneraient une fenêtre incohérente.
         const found = await listAvailableSlots.execute({
-          to: new Date(Date.now() + horizonInDays * MILLISECONDS_PER_DAY),
+          to: new Date(clock.now().getTime() + horizonInDays * MILLISECONDS_PER_DAY),
           onlyAvailable,
         });
         if (!isMounted.current) {
@@ -64,7 +66,7 @@ export function useAvailableSlots(filters: AvailableSlotsFilters): AvailableSlot
         }
       }
     },
-    [listAvailableSlots, onlyAvailable, horizonInDays],
+    [listAvailableSlots, clock, onlyAvailable, horizonInDays],
   );
 
   useEffect(() => {
