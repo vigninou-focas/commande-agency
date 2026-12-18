@@ -10,6 +10,12 @@ export class PrismaBookingQueries extends BookingQueries {
     super();
   }
 
+  countUpcomingForCustomer(email: EmailAddress, now: Date): Promise<number> {
+    return this.connection.client.booking.count({
+      where: { customerEmail: email.value, slot: { startsAt: { gt: now } } },
+    });
+  }
+
   async listForCustomer(email: EmailAddress): Promise<CustomerBookingRecord[]> {
     const records = await this.connection.client.booking.findMany({
       where: { customerEmail: email.value },

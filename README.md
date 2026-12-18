@@ -19,7 +19,7 @@ dépôt sans rien exiger d'autre que Node.
 
 ```bash
 make up        # base de données, API et interface web
-make verify    # analyse statique, types, 198 tests, compilation
+make verify    # analyse statique, types, 206 tests, compilation
 ```
 
 | Adresse                                                      | Contenu                            |
@@ -48,7 +48,7 @@ Et les travaux facultatifs demandés en bonus :
 
 | Bonus                   | Où                                                      | Vérifié par                              |
 | ----------------------- | ------------------------------------------------------- | ---------------------------------------- |
-| Tests automatisés       | 220 tests sur les trois projets                          | `make verify`, `make integration`        |
+| Tests automatisés       | 231 tests sur les trois projets                          | `make verify`, `make integration`        |
 | Docker                  | [`docker-compose.yml`](docker-compose.yml)               | `make up`                                |
 | La seconde interface    | [`mobile/`](mobile/) — React Native                      | 55 tests                                 |
 | PWA                     | [`web/vite.config.ts`](web/vite.config.ts)               | precache contrôlé à chaque compilation   |
@@ -212,6 +212,7 @@ destiné à l'utilisateur final :
 | `VALIDATION_FAILED`      | 400    | Corps ou paramètres mal formés                 |
 | `SLOT_NOT_FOUND`         | 404    | Le créneau n'existe pas                        |
 | `SLOT_ALREADY_BOOKED`    | 409    | Le créneau est déjà pris                       |
+| `BOOKING_QUOTA_REACHED`  | 409    | Le client a déjà trois rendez-vous à venir     |
 | `SLOT_NO_LONGER_BOOKABLE`| 422    | Le créneau a déjà commencé                     |
 | `INVALID_EMAIL`          | 422    | Adresse e-mail rejetée par le domaine          |
 | `INVALID_CUSTOMER_NAME`  | 422    | Nom trop court ou trop long                    |
@@ -316,6 +317,33 @@ Course à la réservation
 Le script sort en erreur si le compte ne tombe pas juste : il sert aussi de
 test de non-régression sur une pile réelle.
 
+### Quota par client
+
+Un même client ne peut pas monopoliser l'agenda : **trois rendez-vous à venir
+au maximum**. Les rendez-vous passés ne comptent pas, sans quoi un client
+fidèle finirait par ne plus pouvoir réserver du tout.
+
+La règle est vérifiée deux fois, et ce n'est pas une redondance :
+
+- dans le cas d'usage, pour que le client reçoive un message explicite dans le
+  cas courant ;
+- dans la transaction d'écriture, parce que compter puis insérer n'est sûr que
+  si personne n'insère entre les deux. Deux demandes simultanées liraient le
+  même compte, encore sous la limite, et le dépasseraient ensemble.
+
+PostgreSQL arbitre cette course par un verrou consultatif posé sur l'adresse du
+client (`pg_advisory_xact_lock`), relâché avec la transaction. Il sérialise les
+réservations d'un même client et ne gêne aucun autre.
+
+Le test d'intégration lance cinq réservations simultanées pour une même adresse
+et exige trois réussites, deux refus et trois lignes en base. Vérifié en
+retirant le verrou : les cinq passent, et le quota ne vaut plus rien.
+
+**Limite assumée, la même qu'ailleurs** : l'adresse e-mail n'est pas vérifiée.
+Un visiteur décidé repart avec une autre adresse. C'est un garde-fou contre
+l'étourderie, pas contre l'abus — une vraie limite suppose une identité
+vérifiée, ce qui est la première des pistes ci-dessous.
+
 ## Sécurité
 
 - En-têtes durcis par `helmet` côté API, et par nginx côté web (CSP,
@@ -359,7 +387,7 @@ d'amélioration plus bas.
 ## Tests
 
 ```bash
-make test        # les 178 tests unitaires des trois projets
+make test        # les 184 tests unitaires des trois projets
 make e2e         # les 20 tests de bout en bout de l'API
 make verify      # tout ce qui précède, plus les types et la compilation
 ```
@@ -368,7 +396,7 @@ Soit, projet par projet :
 
 | Projet    | Unitaires | Bout en bout | Intégration |
 | --------- | --------- | ------------ | ----------- |
-| `api/`    | 61        | 20           | 22          |
+| `api/`    | 67        | 22           | 25          |
 | `web/`    | 62        | —            | —           |
 | `mobile/` | 55        | —            | —           |
 

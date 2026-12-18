@@ -97,7 +97,7 @@
     },
     "/bookings": {
       "post": {
-        "description": "La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.",
+        "description": "La réservation est portée par une contrainte d’unicité en base : deux requêtes simultanées sur le même créneau donnent une création et un conflit, jamais deux créations.\n\nUn même client est par ailleurs limité à trois rendez-vous à venir ; les rendez-vous passés ne comptent pas.",
         "operationId": "BookingsController_create",
         "parameters": [],
         "requestBody": {
@@ -142,7 +142,7 @@
             }
           },
           "409": {
-            "description": "Le créneau est déjà réservé (`SLOT_ALREADY_BOOKED`).",
+            "description": "Le créneau est déjà réservé (`SLOT_ALREADY_BOOKED`), ou le client a atteint son quota de rendez-vous à venir (`BOOKING_QUOTA_REACHED`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,7 +318,7 @@
           "code": {
             "type": "string",
             "example": "SLOT_ALREADY_BOOKED",
-            "description": "Identifiant stable de l’erreur : SLOT_NOT_FOUND, SLOT_ALREADY_BOOKED, SLOT_NO_LONGER_BOOKABLE, INVALID_EMAIL, INVALID_CUSTOMER_NAME, INVALID_IDENTIFIER, VALIDATION_FAILED, TOO_MANY_REQUESTS, INTERNAL_ERROR."
+            "description": "Identifiant stable de l’erreur : SLOT_NOT_FOUND, SLOT_ALREADY_BOOKED, BOOKING_QUOTA_REACHED, SLOT_NO_LONGER_BOOKABLE, INVALID_EMAIL, INVALID_CUSTOMER_NAME, INVALID_IDENTIFIER, VALIDATION_FAILED, TOO_MANY_REQUESTS, INTERNAL_ERROR."
           },
           "message": {
             "example": "Ce créneau vient d'être réservé. Merci d'en choisir un autre.",

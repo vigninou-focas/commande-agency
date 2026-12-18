@@ -48,8 +48,9 @@ import { SlotsController } from './presentation/http/slots.controller.js';
     },
     {
       provide: BookSlot,
-      useFactory: (slots: SlotRepository, clock: Clock) => new BookSlot(slots, clock),
-      inject: [SlotRepository, Clock],
+      useFactory: (slots: SlotRepository, bookings: BookingQueries, clock: Clock) =>
+        new BookSlot(slots, bookings, clock),
+      inject: [SlotRepository, BookingQueries, Clock],
     },
     {
       provide: ListCustomerBookings,
