@@ -5,6 +5,7 @@ import { BookingQueries } from './application/ports/booking-queries.js';
 import { BookSlot } from './application/use-cases/book-slot.use-case.js';
 import { ListCustomerBookings } from './application/use-cases/list-customer-bookings.use-case.js';
 import { ListSlots } from './application/use-cases/list-slots.use-case.js';
+import { ReadBookingPolicy } from './application/use-cases/read-booking-policy.use-case.js';
 import { SlotRepository } from './domain/repositories/slot.repository.js';
 import { PrismaBookingQueries } from './infrastructure/persistence/prisma/prisma-booking.queries.js';
 import { PrismaConnection } from './infrastructure/persistence/prisma/prisma-connection.js';
@@ -56,6 +57,10 @@ import { SlotsController } from './presentation/http/slots.controller.js';
       provide: ListCustomerBookings,
       useFactory: (bookings: BookingQueries) => new ListCustomerBookings(bookings),
       inject: [BookingQueries],
+    },
+    {
+      provide: ReadBookingPolicy,
+      useFactory: () => new ReadBookingPolicy(),
     },
   ],
   exports: [SlotRepository, Clock],

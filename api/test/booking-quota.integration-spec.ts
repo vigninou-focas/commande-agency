@@ -78,16 +78,20 @@ describe('Quota de réservations sur PostgreSQL', () => {
   });
 
   it('ne compte pas les rendez-vous passés', async () => {
+    // Un client fidèle, qui a pris ses rendez-vous l'un après l'autre. Chaque
+    // demande est posée la veille du créneau visé, donc à un moment où les
+    // précédents sont déjà honorés : il n'a jamais détenu plus d'un rendez-vous
+    // à venir, et n'a donc jamais approché le plafond.
     const passes = [
-      slotAt('2026-12-10T09:00:00.000Z'),
-      slotAt('2026-12-11T09:00:00.000Z'),
-      slotAt('2026-12-12T09:00:00.000Z'),
-    ];
-    // Posées avant que ces créneaux ne commencent : le domaine refuse de
-    // réserver un rendez-vous déjà entamé.
-    for (const passe of passes) {
+      ['2026-12-10T09:00:00.000Z', '2026-12-09T10:00:00.000Z'],
+      ['2026-12-11T09:00:00.000Z', '2026-12-10T10:00:00.000Z'],
+      ['2026-12-12T09:00:00.000Z', '2026-12-11T10:00:00.000Z'],
+    ] as const;
+
+    for (const [debut, posee] of passes) {
+      const passe = slotAt(debut);
       await slots.save(passe);
-      await reserver(passe, ...AWA, new Date('2026-12-01T08:00:00.000Z'));
+      await reserver(passe, ...AWA, new Date(posee));
     }
 
     const [aVenir] = await agendaLibre(1);
